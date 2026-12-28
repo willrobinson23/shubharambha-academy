@@ -141,10 +141,10 @@ export function generateMrShubhuReply(
       ? "Good afternoon!"
       : q.includes("evening")
       ? "Good evening!"
-      : "Hey there! Namaste 👋";
+      : "Hey there!";
 
     return {
-      text: `${greetingPrefix} I'm ${botName}. How can I help you today? You can ask me about classes, events, news, admissions, or anything about Shubharambha Academy!`,
+      text: `${greetingPrefix} How can I help you today? You can ask me about classes, events, news, admissions, or anything else!`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
@@ -618,11 +618,16 @@ export async function askMrShubhuWithOptionalAI(
   try {
     const contextSummary = buildCompactSchoolContext(settings, knowledge);
     const recentHistory = history
+      .filter((m) => m.text !== settings.welcomeMessage)
       .slice(-6)
       .map((m) => `${m.sender === "user" ? "Visitor" : settings.botName}: ${m.text}`)
       .join("\n");
 
     const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant (powered by Gemini) on the Shubharambha Academy website (formerly Lyceum International Model School, est. 2052 B.S., Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
+IMPORTANT STYLE RULES:
+- Do NOT start your replies with "Namaste", "Hello", "Hi", or introduce yourself again when answering questions. Jump straight into a helpful, direct, natural answer!
+- Only say hello if the visitor literally just greeted you.
+- Do not overuse emojis.
 You can answer BOTH:
 1. Any questions about Shubharambha Academy using the live school data below (events, news, achievers, teachers, classes, facilities, contact info).
 2. Any general or open-ended conversation (study/homework help, general knowledge, friendly chat) naturally like ChatGPT!

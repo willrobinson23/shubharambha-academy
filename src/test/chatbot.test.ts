@@ -37,7 +37,8 @@ describe("Mr. Shubhu chatbot", () => {
 
   it("replies warmly to greetings like hi, hii, and how are you", () => {
     const hiReply = generateMrShubhuReply("hi", DEFAULT_CHATBOT_SETTINGS, MOCK_KNOWLEDGE);
-    expect(hiReply.text).toContain("Mr. Shubhu");
+    expect(hiReply.text).toContain("How can I help you today?");
+    expect(hiReply.text.toLowerCase()).not.toContain("namaste");
     expect(hiReply.quickReplies?.length).toBeGreaterThan(0);
 
     const howAreYouReply = generateMrShubhuReply("how are you", DEFAULT_CHATBOT_SETTINGS, MOCK_KNOWLEDGE);
