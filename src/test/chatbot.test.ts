@@ -1,0 +1,99 @@
+import { describe, it, expect } from "vitest";
+import { DEFAULT_CHATBOT_SETTINGS, parseChatbotSettings } from "@/lib/chatbot";
+import { generateMrShubhuReply, type SchoolKnowledgeSnapshot } from "@/lib/chatbotEngine";
+
+const MOCK_KNOWLEDGE: SchoolKnowledgeSnapshot = {
+  stats: { students: "1200", teachers: "85", years: "18" },
+  events: [
+    {
+      id: "ev1",
+      title: "Blanket Donation Event",
+      description: "Students distributed warm blankets to families.",
+      event_date: "2026-12-10",
+    },
+  ],
+  news: [
+    {
+      id: "nw1",
+      title: "SEE Toppers Honored",
+      description: "Annual felicitation program.",
+      news_date: "2026-12-15",
+    },
+  ],
+  achievers: [{ id: "a1", name: "Hari Shrestha", passed_class: "SEE", gpa: "3.95" }],
+  teamMembers: [{ id: "t1", name: "Sita Sharma", role: "Science Teacher" }],
+  supportStaff: [],
+  testimonials: [{ id: "r1", name: "Ram", role: "parent", quote: "Great school!" }],
+  albums: [],
+  highlightedEventIds: ["ev1"],
+  highlightedNewsIds: [],
+};
+
+describe("Mr. Shubhu chatbot", () => {
+  it("falls back cleanly on invalid settings JSON", () => {
+    expect(parseChatbotSettings(null)).toEqual(DEFAULT_CHATBOT_SETTINGS);
+    expect(parseChatbotSettings("{broken")).toEqual(DEFAULT_CHATBOT_SETTINGS);
+  });
+
+  it("replies warmly to greetings like hi, hii, and how are you", () => {
+    const hiReply = generateMrShubhuReply("hi", DEFAULT_CHATBOT_SETTINGS, MOCK_KNOWLEDGE);
+    expect(hiReply.text).toContain("Mr. Shubhu");
+    expect(hiReply.quickReplies?.length).toBeGreaterThan(0);
+
+    const howAreYouReply = generateMrShubhuReply("how are you", DEFAULT_CHATBOT_SETTINGS, MOCK_KNOWLEDGE);
+    expect(howAreYouReply.text.toLowerCase()).toContain("doing great");
+    expect(howAreYouReply.text.toLowerCase()).toContain("how are you");
+  });
+
+  it("starts admission flow when admissionsOpen is true and blocks when false", () => {
+    const openReply = generateMrShubhuReply(
+      "I want to apply for admission",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(openReply.startFlow).toBe("admission");
+
+    const closedReply = generateMrShubhuReply(
+      "I want to register for new admission",
+      { ...DEFAULT_CHATBOT_SETTINGS, admissionsOpen: false },
+      MOCK_KNOWLEDGE
+    );
+    expect(closedReply.startFlow).toBeUndefined();
+    expect(closedReply.text).toContain("closed");
+  });
+
+  it("starts review flow and answers live events, news, and custom FAQs", () => {
+    const reviewReply = generateMrShubhuReply(
+      "I want to leave a review",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(reviewReply.startFlow).toBe("review");
+
+    const eventReply = generateMrShubhuReply(
+      "Tell me about upcoming events",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(eventReply.text).toContain("Blanket Donation Event");
+    expect(eventReply.links?.[0].to).toBe("/events#event-ev1");
+
+    const customSettings = {
+      ...DEFAULT_CHATBOT_SETTINGS,
+      customFaqs: [
+        {
+          id: "f1",
+          question: "What are the school bus routes?",
+          keywords: "bus route, pickup",
+          answer: "Buses cover Tandi, Parsa, Bharatpur, and Sauraha.",
+        },
+      ],
+    };
+    const faqReply = generateMrShubhuReply(
+      "Do you have a bus route to Bharatpur?",
+      customSettings,
+      MOCK_KNOWLEDGE
+    );
+    expect(faqReply.text).toContain("Bharatpur");
+  });
+});

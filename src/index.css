@@ -138,3 +138,93 @@ html, body {
     animation-duration: 90s;
   }
 }
+
+@keyframes shubhu-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes shubhu-walk-bob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+@keyframes shubhu-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes shubhu-leg-a {
+  0%, 100% {
+    transform: translateY(0px) rotate(-10deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(12deg);
+  }
+}
+
+@keyframes shubhu-leg-b {
+  0%, 100% {
+    transform: translateY(-3px) rotate(12deg);
+  }
+  50% {
+    transform: translateY(0px) rotate(-10deg);
+  }
+}
+
+@keyframes shubhu-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-22deg);
+  }
+}
+
+.animate-shubhu-bob {
+  animation: shubhu-bob 2.6s ease-in-out infinite;
+}
+
+.animate-shubhu-walk {
+  animation: shubhu-walk-bob 0.36s ease-in-out infinite;
+}
+
+.animate-shubhu-blink {
+  transform-origin: center;
+  animation: shubhu-blink 4.2s ease-in-out infinite;
+}
+
+.animate-shubhu-leg-a {
+  transform-origin: 26px 55px;
+  animation: shubhu-leg-a 0.36s ease-in-out infinite;
+}
+
+.animate-shubhu-leg-b {
+  transform-origin: 38px 55px;
+  animation: shubhu-leg-b 0.36s ease-in-out infinite;
+}
+
+model-viewer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  --poster-color: transparent;
+}
+
+.animate-shubhu-wave {
+  transform-origin: 50px 41px;
+  animation: shubhu-wave 0.9s ease-in-out infinite;
+}

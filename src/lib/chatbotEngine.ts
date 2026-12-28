@@ -1,0 +1,819 @@
+import { format, isValid, parseISO } from "date-fns";
+import { ChatbotSettings } from "@/lib/chatbot";
+import { GalleryAlbum } from "@/lib/galleryAlbums";
+
+export interface SchoolKnowledgeSnapshot {
+  stats: Record<string, string>;
+  events: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    event_date: string;
+  }>;
+  news: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    news_date: string;
+  }>;
+  achievers: Array<{
+    id: string;
+    name: string;
+    passed_class: string;
+    gpa: string;
+  }>;
+  teamMembers: Array<{
+    id: string;
+    name: string;
+    role: string;
+  }>;
+  supportStaff: Array<{
+    id: string;
+    name: string;
+    role: string;
+  }>;
+  testimonials: Array<{
+    id: string;
+    name: string;
+    role: string;
+    quote: string;
+  }>;
+  albums: GalleryAlbum[];
+  highlightedEventIds: string[];
+  highlightedNewsIds: string[];
+}
+
+export interface BotActionLink {
+  label: string;
+  to: string;
+  external?: boolean;
+}
+
+export interface BotReply {
+  text: string;
+  startFlow?: "admission" | "review";
+  quickReplies?: string[];
+  links?: BotActionLink[];
+}
+
+function formatDate(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const d = parseISO(dateStr);
+  if (isValid(d)) return format(d, "MMM d, yyyy");
+  const fb = new Date(dateStr);
+  return isValid(fb) ? format(fb, "MMM d, yyyy") : dateStr;
+}
+
+function includesAny(text: string, terms: string[]): boolean {
+  return terms.some((t) => text.includes(t));
+}
+
+function matchSpecificEventOrNews(
+  q: string,
+  knowledge: SchoolKnowledgeSnapshot
+): BotReply | null {
+  const words = q
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !["what", "about", "tell", "when", "where", "the", "and", "for", "event", "news"].includes(w));
+
+  if (words.length === 0) return null;
+
+  for (const ev of knowledge.events) {
+    const hay = `${ev.title} ${ev.description || ""}`.toLowerCase();
+    const hits = words.filter((w) => hay.includes(w));
+    if (hits.length >= 2 || (words.length === 1 && ev.title.toLowerCase().includes(words[0]))) {
+      return {
+        text: `Here are the details for **${ev.title}** (${formatDate(ev.event_date)}):\n\n${
+          ev.description || "Check the Events page for full details and updates."
+        }`,
+        links: [{ label: `Go to ${ev.title}`, to: `/events#event-${ev.id}` }],
+        quickReplies: ["Upcoming Events", "Photo Gallery", "Apply for Admission"],
+      };
+    }
+  }
+
+  for (const item of knowledge.news) {
+    const hay = `${item.title} ${item.description || ""}`.toLowerCase();
+    const hits = words.filter((w) => hay.includes(w));
+    if (hits.length >= 2 || (words.length === 1 && item.title.toLowerCase().includes(words[0]))) {
+      return {
+        text: `Here is the news update **${item.title}** (${formatDate(item.news_date)}):\n\n${
+          item.description || "Visit the School News page to read more."
+        }`,
+        links: [{ label: `Read ${item.title}`, to: `/news#news-${item.id}` }],
+        quickReplies: ["Latest News", "Upcoming Events", "Apply for Admission"],
+      };
+    }
+  }
+
+  return null;
+}
+
+export function generateMrShubhuReply(
+  rawQuery: string,
+  settings: ChatbotSettings,
+  knowledge: SchoolKnowledgeSnapshot
+): BotReply {
+  const q = rawQuery.trim().toLowerCase();
+  const botName = settings.botName || "Mr. Shubhu";
+
+  if (!q) {
+    return {
+      text: `Hi there! I'm ${botName}. How can I help you today? Ask me anything about Shubharambha Academy!`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  // 1. Natural Conversational Replies ("how are you", "hi", "i'm fine", etc.)
+  if (includesAny(q, ["how are you", "how r u", "how do you do", "how's it going", "hows it going", "how are u", "sanchai", "k chha", "kasto chha"])) {
+    const alsoSaidHi = /^(h+i+|h+e+y+|h+e+l+o+|namaste+)/.test(q);
+    return {
+      text: `${alsoSaidHi ? "Hey there! " : ""}I'm doing great, thank you for asking! 😊 Always charged up and happy to chat with you.\n\nHow are you doing today? Feel free to ask me anything about Shubharambha Academy — or just say hi!`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (/^(h+i+|h+e+y+|h+e+l+o+|h+l+o+|namaste+|namaskar|good morning|good afternoon|good evening|yo+|hola|sup)\b/.test(q)) {
+    const greetingPrefix = q.includes("morning")
+      ? "Good morning!"
+      : q.includes("afternoon")
+      ? "Good afternoon!"
+      : q.includes("evening")
+      ? "Good evening!"
+      : "Hey there! Namaste 👋";
+
+    return {
+      text: `${greetingPrefix} I'm ${botName}. How can I help you today? You can ask me about classes, events, news, admissions, or anything about Shubharambha Academy!`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (includesAny(q, ["i am fine", "i'm fine", "im fine", "i am good", "i'm good", "im good", "doing good", "doing well", "doing great", "all good", "sabai thik", "thik chha"])) {
+    return {
+      text: `Glad to hear you're doing well! 😄 What brings you to Shubharambha Academy today? I'm right here if you'd like to explore our classes, check recent events, or register for admission.`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (includesAny(q, ["what are you doing", "what r u doing", "whats up", "what's up", "wyd"])) {
+    return {
+      text: `Just strolling around the Shubharambha Academy website waiting to help awesome visitors like you! 🤖✨ What's on your mind?`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (includesAny(q, ["tell me a joke", "joke", "make me laugh", "funny"])) {
+    return {
+      text: `Why did the robot go back to school? 🤖\nBecause it wanted to improve its *byte*-sized knowledge! 😄\n\nAnyway, how can I help you today?`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (includesAny(q, ["you are cute", "cute robot", "love you", "nice to meet you", "good bot", "smart bot"])) {
+    return {
+      text: `Aww, thank you! That made my circuits smile! 💛💙 Let me know if there's anything I can help you find or do on our site.`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (includesAny(q, ["nepali", "can you speak nepali", "bughchau", "bujhchau"])) {
+    return {
+      text: `Yes! Hajur, ma Nepali ra English dubai bujhchhu ra sakesamma ramro sahayog garchhu! 😊 Tapai school ko barema ke janna chahanuhunchha?`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  // 1b. Thanks / Goodbyes / Positive Acknowledgments
+  if (/^(thanks|thank you|thx|ty|dhanyabad|ok|okay|cool|nice|great|awesome|bye|goodbye|see you|good night)\b/.test(q)) {
+    if (includesAny(q, ["bye", "goodbye", "see you", "good night"])) {
+      return {
+        text: `Goodbye! Have a wonderful rest of your day. Whenever you need anything about Shubharambha Academy, just click on me! 👋`,
+        quickReplies: buildDefaultQuickReplies(settings),
+      };
+    }
+    return {
+      text: `You're very welcome! 😊 Is there anything else I can help you with — like checking events, registering for admission, or sharing a review?`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  // 2. Identity & Capabilities
+  if (includesAny(q, ["who are you", "your name", "mr shubhu", "mr. shubhu", "what can you do", "help me", "are you a robot", "are you ai", "who made you"])) {
+    return {
+      text: `I'm ${botName}, Shubharambha Academy's friendly blue-and-yellow AI assistant! 🤖💙💛\n\nYou can talk to me naturally — I can tell you about our classes, live events, news, teachers, top SEE achievers, and gallery, or help you ${
+        settings.admissionsOpen
+          ? `register for admission (${settings.admissionsAcademicYear} Open) and `
+          : ""
+      }submit a review!`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  // 3. Admin Custom FAQs
+  for (const faq of settings.customFaqs) {
+    const keywords = faq.keywords
+      .split(",")
+      .map((k) => k.trim().toLowerCase())
+      .filter(Boolean);
+    const questionWords = faq.question
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 3);
+
+    const matchedKeyword = keywords.some((kw) => q.includes(kw));
+    const matchedQuestion =
+      questionWords.length > 0 &&
+      questionWords.filter((w) => q.includes(w)).length >= Math.min(2, questionWords.length);
+
+    if (matchedKeyword || matchedQuestion) {
+      return {
+        text: faq.answer,
+        quickReplies: buildDefaultQuickReplies(settings),
+      };
+    }
+  }
+
+  // 4. Admission Registration Intent
+  if (
+    includesAny(q, [
+      "apply",
+      "register",
+      "admission",
+      "enroll",
+      "enrol",
+      "join school",
+      "new student",
+      "form",
+      "seat",
+    ])
+  ) {
+    if (!settings.admissionsOpen) {
+      return {
+        text: `${settings.admissionsClosedMessage}\n\n(Note: Admin currently has new admission registrations paused.)`,
+        links: [{ label: "Contact School", to: "/contact" }],
+        quickReplies: ["Programs & Classes", "Contact & Location", "Write a Review"],
+      };
+    }
+
+    return {
+      text: `Great news! Admissions for Academic Year ${settings.admissionsAcademicYear} are currently OPEN for:\n${settings.openClasses.join(", ")}.\n\nI can register your application right here in a few quick steps! Let's begin — what is the **Student's Full Name**?`,
+      startFlow: "admission",
+    };
+  }
+
+  // 5. Review / Testimonial Intent
+  if (
+    includesAny(q, [
+      "write a review",
+      "leave a review",
+      "give review",
+      "make review",
+      "submit review",
+      "add review",
+      "feedback",
+      "testimonial",
+      "rate school",
+      "review",
+    ])
+  ) {
+    if (includesAny(q, ["read review", "see review", "what parents say", "show review"])) {
+      if (knowledge.testimonials.length === 0) {
+        return {
+          text: "We don't have published reviews loaded yet, but you can be the first to share your experience!",
+          quickReplies: settings.reviewsEnabled
+            ? ["Write a Review", "Apply for Admission"]
+            : ["Programs & Classes"],
+        };
+      }
+      const sample = knowledge.testimonials
+        .slice(0, 3)
+        .map((t) => `• "${t.quote}" — ${t.name} (${t.role})`)
+        .join("\n\n");
+      return {
+        text: `Here is what parents, students, and alumni say about Shubharambha Academy:\n\n${sample}`,
+        quickReplies: settings.reviewsEnabled
+          ? ["Write a Review", "Apply for Admission", "Top Achievers"]
+          : buildDefaultQuickReplies(settings),
+      };
+    }
+
+    if (!settings.reviewsEnabled) {
+      return {
+        text: "Review submissions through chat are currently paused, but you can always reach out via our Contact page.",
+        links: [{ label: "Contact Us", to: "/contact" }],
+        quickReplies: buildDefaultQuickReplies(settings),
+      };
+    }
+
+    return {
+      text: "We'd love to hear your experience with Shubharambha Academy! I can submit your review right here.\n\nFirst, what is **your full name**?",
+      startFlow: "review",
+    };
+  }
+
+  // 6. Specific Event / News Lookup by Title/Keywords
+  const specificMatch = matchSpecificEventOrNews(q, knowledge);
+  if (specificMatch) return specificMatch;
+
+  // 7. Events Intent
+  if (includesAny(q, ["event", "program", "celebration", "activity", "activities", "notice"])) {
+    if (knowledge.events.length === 0) {
+      return {
+        text: "There are no upcoming events listed right now. Check the Events & Notices page anytime for updates!",
+        links: [{ label: "Events & Notices", to: "/events" }],
+        quickReplies: buildDefaultQuickReplies(settings),
+      };
+    }
+
+    const highlightSet = new Set(knowledge.highlightedEventIds);
+    const sorted = [...knowledge.events].sort(
+      (a, b) => Number(highlightSet.has(b.id)) - Number(highlightSet.has(a.id))
+    );
+    const top = sorted.slice(0, 4);
+    const lines = top.map((ev) => {
+      const star = highlightSet.has(ev.id) ? "★ " : "• ";
+      const desc = ev.description ? ` — ${ev.description.slice(0, 90)}${ev.description.length > 90 ? "..." : ""}` : "";
+      return `${star}${ev.title} (${formatDate(ev.event_date)})${desc}`;
+    });
+
+    return {
+      text: `Here are our recent & highlighted school events:\n\n${lines.join("\n\n")}`,
+      links: top
+        .slice(0, 2)
+        .map((ev) => ({
+          label: `View: ${ev.title.slice(0, 26)}${ev.title.length > 26 ? "..." : ""}`,
+          to: `/events#event-${ev.id}`,
+        }))
+        .concat([{ label: "All Events", to: "/events" }]),
+      quickReplies: ["Latest News", "Photo Gallery", ...buildActionChips(settings)],
+    };
+  }
+
+  // 8. News Intent
+  if (includesAny(q, ["news", "announcement", "update", "headline", "story", "stories"])) {
+    if (knowledge.news.length === 0) {
+      return {
+        text: "No news articles are posted right now. Check our News page for the latest school announcements!",
+        links: [{ label: "School News", to: "/news" }],
+        quickReplies: buildDefaultQuickReplies(settings),
+      };
+    }
+
+    const highlightSet = new Set(knowledge.highlightedNewsIds);
+    const sorted = [...knowledge.news].sort(
+      (a, b) => Number(highlightSet.has(b.id)) - Number(highlightSet.has(b.id))
+    );
+    const top = sorted.slice(0, 4);
+    const lines = top.map((n) => {
+      const star = highlightSet.has(n.id) ? "★ " : "• ";
+      const desc = n.description ? ` — ${n.description.slice(0, 90)}${n.description.length > 90 ? "..." : ""}` : "";
+      return `${star}${n.title} (${formatDate(n.news_date)})${desc}`;
+    });
+
+    return {
+      text: `Here is the latest news from Shubharambha Academy:\n\n${lines.join("\n\n")}`,
+      links: top
+        .slice(0, 2)
+        .map((n) => ({
+          label: `Read: ${n.title.slice(0, 26)}${n.title.length > 26 ? "..." : ""}`,
+          to: `/news#news-${n.id}`,
+        }))
+        .concat([{ label: "All News", to: "/news" }]),
+      quickReplies: ["Upcoming Events", "Top Achievers", ...buildActionChips(settings)],
+    };
+  }
+
+  // 9. Top Achievers / SEE Results
+  if (includesAny(q, ["achiever", "topper", "gpa", "result", "see ", "exam", "score", "rank"])) {
+    const achieverText =
+      knowledge.achievers.length > 0
+        ? knowledge.achievers
+            .slice(0, 5)
+            .map((a) => `• ${a.name} (${a.passed_class}) — GPA: ${a.gpa}`)
+            .join("\n")
+        : "Consistently 95%+ pass rate with multiple students scoring A+ in SEE examinations.";
+
+    return {
+      text: `We are proud of our students' outstanding academic results!\n\n${achieverText}\n\nWe maintain a 95%+ SEE pass rate and have been recognized by the District Education Committee in Chitwan.`,
+      links: [{ label: "About & Achievements", to: "/about" }],
+      quickReplies: ["Programs & Classes", ...buildActionChips(settings)],
+    };
+  }
+
+  // 10. Teachers / Principal / Staff / Leadership
+  if (
+    includesAny(q, [
+      "principal",
+      "vice principal",
+      "teacher",
+      "faculty",
+      "staff",
+      "team",
+      "pashupati",
+      "bhima",
+    ])
+  ) {
+    const teacherNames =
+      knowledge.teamMembers.length > 0
+        ? `\n\nFaculty Members (${knowledge.teamMembers.length}): ${knowledge.teamMembers
+            .slice(0, 6)
+            .map((m) => `${m.name} (${m.role})`)
+            .join(", ")}${knowledge.teamMembers.length > 6 ? "..." : ""}`
+        : "";
+    const staffCount =
+      knowledge.supportStaff.length > 0
+        ? `\nSupport Staff: ${knowledge.supportStaff.length} dedicated team members.`
+        : "";
+
+    return {
+      text: `Shubharambha Academy is led by:\n• Principal: Mr. Pashupati Sharma Upadhyay\n• Vice Principal: Mrs. Bhima K Thapa${teacherNames}${staffCount}`,
+      links: [{ label: "Meet Our Team", to: "/about" }],
+      quickReplies: ["School History", "Programs & Classes", ...buildActionChips(settings)],
+    };
+  }
+
+  // 11. Academics / Classes / +2 / Facilities / Bus / Labs / Cafeteria
+  if (
+    includesAny(q, [
+      "class",
+      "grade",
+      "nursery",
+      "lkg",
+      "ukg",
+      "primary",
+      "middle",
+      "secondary",
+      "+2",
+      "plus two",
+      "curriculum",
+      "academics",
+      "study",
+      "facility",
+      "facilities",
+      "lab",
+      "library",
+      "sport",
+      "cafeteria",
+      "bus",
+      "transport",
+      "cctv",
+      "safety",
+      "why choose",
+    ])
+  ) {
+    return {
+      text: `Our Academic Programs & Facilities:\n• Nursery (Ages 3–5) & Pre-Primary (LKG–UKG)\n• Primary School (Class 1–5)\n• Middle School (Class 6–8)\n• Secondary School (Class 9–10 SEE)\n• Higher Secondary (+2) Science & Management (Rolling out soon)\n\nFacilities: Modern Science & Computer Labs, Library, GPS-enabled Safe Bus Transport across Chitwan, CCTV-monitored campus, Sports ground & courts, and a Home-Friendly Cafeteria.`,
+      links: [{ label: "Explore Academics", to: "/academics" }],
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  // 12. History / About / Stats / Lyceum / School
+  if (
+    includesAny(q, [
+      "about",
+      "history",
+      "established",
+      "2052",
+      "lyceum",
+      "mission",
+      "vision",
+      "student",
+      "how many",
+      "stat",
+      "school",
+      "shubharambha",
+    ])
+  ) {
+    const s = knowledge.stats;
+    const statsLine =
+      s.students || s.teachers || s.years
+        ? `\n\nSchool Snapshot:\n• Students: ${s.students || "N/A"}+\n• Teachers: ${s.teachers || "N/A"}+\n• Years of Excellence: ${s.years || "N/A"}+`
+        : "";
+
+    return {
+      text: `Shubharambha Academy (previously known as Lyceum International Model School) was established in 2052 B.S. in Ratnanagar-10, Chitwan.\n\nOur mission is holistic, student-centered education rooted in Nepali culture, character, and academic excellence.${statsLine}`,
+      links: [{ label: "About Us", to: "/about" }],
+      quickReplies: ["Programs & Classes", "Our Teachers", ...buildActionChips(settings)],
+    };
+  }
+
+  // 13. Gallery / Photos / Videos
+  if (includesAny(q, ["gallery", "photo", "picture", "album", "video"])) {
+    const albumNames =
+      knowledge.albums.length > 0
+        ? `\n\nFeatured Albums: ${knowledge.albums
+            .filter((a) => a.photos.length > 0)
+            .slice(0, 4)
+            .map((a) => `${a.title} (${a.photos.length} photos)`)
+            .join(", ")}`
+        : "";
+
+    return {
+      text: `You can explore photos from our events, news, and school moments in our Photo Gallery, or watch campus videos in the Explore Us carousel on the Home page!${albumNames}`,
+      links: [{ label: "Open Gallery", to: "/gallery" }],
+      quickReplies: ["Upcoming Events", "Latest News", ...buildActionChips(settings)],
+    };
+  }
+
+  // 14. Portals / App / Software Downloads
+  if (includesAny(q, ["portal", "guardian", "teacher dashboard", "app", "apk", "software", "download"])) {
+    return {
+      text: `Digital Portals & Apps:\n• Guardian's Portal: Track student updates online (available on the Home page).\n• Teacher's Dashboard: Accessible from the About page.\n• School Android App (.apk) & Desktop Software: Available to download in the website footer.`,
+      links: [
+        {
+          label: "Open Guardian's Portal",
+          to: "https://shubharambhateacherdashboard.netlify.app/#/guardianLogin",
+          external: true,
+        },
+      ],
+      quickReplies: ["Contact & Location", ...buildActionChips(settings)],
+    };
+  }
+
+  // 15. Contact / Address / Phone / Hours / Fee inquiries
+  if (
+    includesAny(q, [
+      "contact",
+      "phone",
+      "number",
+      "call",
+      "email",
+      "mail",
+      "address",
+      "location",
+      "where",
+      "map",
+      "chitwan",
+      "ratnanagar",
+      "time",
+      "timing",
+      "hour",
+      "fee",
+      "tuition",
+      "scholarship",
+    ])
+  ) {
+    return {
+      text: `Shubharambha Academy Contact Details:\n• Address: Ratnanagar-10, Harihar Tole, Chitwan, Nepal\n• Phone: +977 9855066668 / 9855077668\n• Email: academyshubharambha52@gmail.com\n• Office Hours: Sun–Fri, 10:00 AM – 4:00 PM\n\nFor fee structure or scholarship details, please call or visit our school office, or apply for admission so our team calls you back!`,
+      links: [{ label: "Contact & Map", to: "/contact" }],
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  // 16. Friendly AI Fallback
+  return {
+    text: `Great question! While I focus specifically on Shubharambha Academy, here's what I can tell you right away:\n\nWe're located in Ratnanagar-10, Chitwan (est. 2052 B.S.), offering Nursery through Class 10 (with +2 rolling out soon). Ask me about our programs, recent events, news, teachers, top achievers, or let me help you ${
+      settings.admissionsOpen ? "register for admission or " : ""
+    }submit a review!`,
+    quickReplies: buildDefaultQuickReplies(settings),
+  };
+}
+
+export async function askMrShubhuWithOptionalAI(
+  query: string,
+  history: Array<{ sender: "bot" | "user"; text: string }>,
+  settings: ChatbotSettings,
+  knowledge: SchoolKnowledgeSnapshot
+): Promise<BotReply> {
+  const localReply = generateMrShubhuReply(query, settings, knowledge);
+  const apiKey =
+    settings.geminiApiKey?.trim() ||
+    (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() ||
+    "";
+
+  const q = query.trim().toLowerCase();
+  const isInstantLocalIntent =
+    /^(h+i+|h+e+y+|h+e+l+o+|h+l+o+|namaste+|namaskar|good morning|good afternoon|good evening|yo+|hola|sup|thanks|thank you|thx|ty|dhanyabad|ok|okay|cool|nice|great|awesome|bye|goodbye|see you|good night)\b/.test(
+      q
+    ) ||
+    includesAny(q, [
+      "how are you",
+      "how r u",
+      "how are u",
+      "how do you do",
+      "how's it going",
+      "hows it going",
+      "i am fine",
+      "i'm fine",
+      "im fine",
+      "i am good",
+      "i'm good",
+      "im good",
+      "sanchai",
+      "k chha",
+      "who are you",
+      "your name",
+      "what are you doing",
+      "tell me a joke",
+      "you are cute",
+    ]);
+
+  // Instant 0ms response for greetings, small talk, structured flows, or when no API key is set
+  if (localReply.startFlow || isInstantLocalIntent || !apiKey) {
+    return localReply;
+  }
+
+  try {
+    const contextSummary = buildCompactSchoolContext(settings, knowledge);
+    const recentHistory = history
+      .slice(-6)
+      .map((m) => `${m.sender === "user" ? "Visitor" : settings.botName}: ${m.text}`)
+      .join("\n");
+
+    const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant (powered by Gemini) on the Shubharambha Academy website (formerly Lyceum International Model School, est. 2052 B.S., Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
+You can answer BOTH:
+1. Any questions about Shubharambha Academy using the live school data below (events, news, achievers, teachers, classes, facilities, contact info).
+2. Any general or open-ended conversation (study/homework help, general knowledge, friendly chat) naturally like ChatGPT!
+Be warm, concise, accurate, and natural. Never invent school facts or fees not in the live data (if asked about fees or unlisted school policies, kindly advise contacting +977 9855066668 or academyshubharambha52@gmail.com).
+If the user wants to apply/register for admission, guide them to type "Apply for admission" (when Admissions Open = ${settings.admissionsOpen}).
+If they want to leave a review, guide them to type "Write a review".
+
+LIVE SCHOOL DATA:
+${contextSummary}
+
+RECENT CHAT:
+${recentHistory}
+Visitor: ${query}
+${settings.botName}:`;
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: systemPrompt }] }],
+            generationConfig: { temperature: 0.7, maxOutputTokens: 320 },
+          }),
+        }
+      );
+
+      if (res.ok) {
+        const json = await res.json();
+        const aiText = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (aiText) {
+          return {
+            text: aiText,
+            links: localReply.links,
+            quickReplies: localReply.quickReplies || buildDefaultQuickReplies(settings),
+          };
+        }
+      } else {
+        console.warn("Mr. Shubhu Gemini API error:", res.status, await res.text());
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+
+    return localReply;
+  } catch (err) {
+    console.warn("Mr. Shubhu Gemini request failed:", err);
+    return localReply;
+  }
+}
+
+function buildCompactSchoolContext(
+  settings: ChatbotSettings,
+  knowledge: SchoolKnowledgeSnapshot
+): string {
+  const s = knowledge.stats;
+  const eventsText = knowledge.events
+    .slice(0, 6)
+    .map((e) => `- ${e.title} (${e.event_date}): ${e.description || ""}`)
+    .join("\n");
+  const newsText = knowledge.news
+    .slice(0, 6)
+    .map((n) => `- ${n.title} (${n.news_date}): ${n.description || ""}`)
+    .join("\n");
+  const achieversText = knowledge.achievers
+    .slice(0, 6)
+    .map((a) => `- ${a.name} (${a.passed_class}, GPA ${a.gpa})`)
+    .join("\n");
+  const faqsText = settings.customFaqs
+    .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
+    .join("\n");
+
+  return [
+    `Admissions Open: ${settings.admissionsOpen} (Year ${settings.admissionsAcademicYear}; Classes: ${settings.openClasses.join(", ")})`,
+    `Stats: Students=${s.students || "N/A"}, Teachers=${s.teachers || "N/A"}, Years=${s.years || "N/A"}`,
+    `Leadership: Principal Mr. Pashupati Sharma Upadhyay, Vice Principal Mrs. Bhima K Thapa`,
+    `Contact: +977 9855066668 / 9855077668, academyshubharambha52@gmail.com, Sun-Fri 10 AM - 4 PM`,
+    `Programs: Nursery, LKG-UKG, Class 1-5, Class 6-8, Class 9-10 (SEE), +2 Science & Management (Rolling out soon)`,
+    eventsText ? `Recent Events:\n${eventsText}` : "",
+    newsText ? `Latest News:\n${newsText}` : "",
+    achieversText ? `Top Achievers:\n${achieversText}` : "",
+    faqsText ? `Custom FAQs:\n${faqsText}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function buildActionChips(settings: ChatbotSettings): string[] {
+  const chips: string[] = [];
+  if (settings.admissionsOpen) chips.push("Apply for Admission");
+  if (settings.reviewsEnabled) chips.push("Write a Review");
+  return chips;
+}
+
+export function buildDefaultQuickReplies(settings: ChatbotSettings): string[] {
+  const chips: string[] = [];
+  if (settings.admissionsOpen) chips.push("Apply for Admission");
+  chips.push("Programs & Classes", "Upcoming Events", "Latest News");
+  if (settings.reviewsEnabled) chips.push("Write a Review");
+  chips.push("Contact & Location");
+  return chips;
+}
+
+export interface ShubhuThought {
+  category: "educational" | "funny" | "school";
+  text: string;
+}
+
+const FALLBACK_THOUGHTS: ShubhuThought[] = [
+  { category: "educational", text: "Did you know? Honey never spoils — 3,000-year-old honey in Egyptian tombs is still edible!" },
+  { category: "funny", text: "Why was the math book sad? Because it had too many problems!" },
+  { category: "educational", text: "Study tip: Teaching what you learned to someone else boosts memory by up to 90%!" },
+  { category: "funny", text: "My battery is 100% charged on curiosity today! Got any tough questions?" },
+  { category: "educational", text: "Octopuses have 3 hearts and blue blood — nature is wild!" },
+  { category: "funny", text: "Why did the robot cross the webpage? To ask if you want to chat!" },
+  { category: "educational", text: "A single day on Venus is longer than a whole year on Venus!" },
+  { category: "funny", text: "I tried eating homework once... turns out I prefer microchips!" },
+  { category: "educational", text: "Reading for just 20 minutes a day exposes you to over 1.8 million words a year!" },
+  { category: "funny", text: "Do robots sneeze? Only when they catch a computer bug!" },
+  { category: "educational", text: "Mount Everest grows roughly 4 millimeters taller every year!" },
+  { category: "funny", text: "I'm a blue-and-yellow robot, not a traffic light — click me to chat!" },
+  { category: "educational", text: "Water expands when it freezes — that's why ice floats and fish survive winter under lakes!" },
+  { category: "school", text: "Curious about our labs, buses, or SEE toppers? Ask me anything!" },
+];
+
+export function pickInstantShubhuThought(recentTexts: string[] = []): ShubhuThought {
+  const pool = FALLBACK_THOUGHTS.filter((t) => !recentTexts.includes(t.text));
+  const candidates = pool.length > 0 ? pool : FALLBACK_THOUGHTS;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+export async function generateRandomShubhuThought(
+  settings: ChatbotSettings,
+  recentTexts: string[] = []
+): Promise<ShubhuThought> {
+  const categories: Array<ShubhuThought["category"]> = ["educational", "funny", "educational", "funny", "school"];
+  const pickedCategory = categories[Math.floor(Math.random() * categories.length)];
+
+  const apiKey =
+    settings.geminiApiKey?.trim() ||
+    (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() ||
+    "";
+
+  // Try generating a fresh thought with Gemini ~60% of the time when a key is present
+  if (apiKey && Math.random() < 0.65) {
+    const prompt =
+      pickedCategory === "educational"
+        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE short, surprising educational fun fact or quick study tip for students (under 18 words, NO emojis). Do not repeat: ${recentTexts.slice(-4).join(" | ")}`
+        : pickedCategory === "funny"
+        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE short, clean funny thought or cute school/robot joke (under 18 words, NO emojis). Do not repeat: ${recentTexts.slice(-4).join(" | ")}`
+        : `You are ${settings.botName}, a cute mascot for Shubharambha Academy. Say ONE short friendly thought inviting the visitor to chat, ask a question, or check ${
+            settings.admissionsOpen ? "admissions/events" : "events/news"
+          } (under 16 words, NO emojis).`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.95, maxOutputTokens: 60 },
+          }),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const generated = json?.candidates?.[0]?.content?.parts?.[0]?.text
+          ?.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "")
+          .replace(/^["'\s]+|["'\s]+$/g, "")
+          .trim();
+        if (generated && generated.length <= 150 && !recentTexts.includes(generated)) {
+          return { category: pickedCategory, text: generated };
+        }
+      }
+    } catch {
+      // Fallback gracefully to curated thoughts below
+    }
+  }
+
+  const pool = FALLBACK_THOUGHTS.filter((t) => !recentTexts.includes(t.text));
+  const candidates = pool.length > 0 ? pool : FALLBACK_THOUGHTS;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}

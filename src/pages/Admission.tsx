@@ -1,33 +1,34 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/PublicLayout";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { GraduationCap, CheckCircle2 } from "lucide-react";
+import { GraduationCap, CheckCircle2, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-
-const classes = [
-  "Nursery", "LKG", "UKG",
-  "Class 1", "Class 2", "Class 3", "Class 4", "Class 5",
-  "Class 6", "Class 7", "Class 8",
-  "Class 9"
-];
+import { useChatbotData } from "@/hooks/useChatbotData";
 
 const Admission = () => {
   const { toast } = useToast();
+  const { settings: chatbotSettings } = useChatbotData(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [form, setForm] = useState({
     student_name: "", parent_name: "", class: "", phone: "", email: "",
   });
 
+  const classes = chatbotSettings.openClasses;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!chatbotSettings.admissionsOpen) {
+      toast({ title: "Admissions are currently closed", variant: "destructive" });
+      return;
+    }
     if (!form.student_name.trim() || !form.parent_name.trim() || !form.class || !form.phone.trim()) {
       toast({ title: "Please fill all required fields", variant: "destructive" });
       return;
@@ -77,7 +78,9 @@ const Admission = () => {
               <span className="text-primary-foreground drop-shadow-lg">Admission</span> Application
             </h1>
             <p className="text-white/90 text-center mt-3 sm:mt-4 max-w-2xl mx-auto text-sm sm:text-lg drop-shadow px-2 sm:px-0">
-              Admissions are open for the academic year 2083. Fill out the form below and our team will reach out to you.
+              {chatbotSettings.admissionsOpen
+                ? `Admissions are open for the academic year ${chatbotSettings.admissionsAcademicYear}. Fill out the form below and our team will reach out to you.`
+                : "Admissions are currently closed. Check back soon or contact our school office."}
             </p>
           </ScrollReveal>
         </div>
@@ -88,13 +91,30 @@ const Admission = () => {
           <ScrollReveal>
             <Card>
               <CardContent className="p-8">
+                {!chatbotSettings.admissionsOpen ? (
+                  <div className="text-center py-6 space-y-4">
+                    <div className="h-14 w-14 mx-auto rounded-2xl bg-amber-500/10 flex items-center justify-center">
+                      <Lock className="h-7 w-7 text-amber-600" />
+                    </div>
+                    <h2 className="text-2xl font-display font-bold">Admissions Currently Closed</h2>
+                    <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                      {chatbotSettings.admissionsClosedMessage}
+                    </p>
+                    <Link to="/contact" className="inline-block pt-2">
+                      <Button>Contact School Office</Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <>
                 <div className="flex items-center gap-3 mb-6">
                   <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
                     <GraduationCap className="h-6 w-6 text-primary" />
                   </div>
                   <div>
                     <h2 className="text-xl font-display font-bold">Admission Form</h2>
-                    <p className="text-sm text-muted-foreground">Academic Year 2083</p>
+                    <p className="text-sm text-muted-foreground">
+                      Academic Year {chatbotSettings.admissionsAcademicYear}
+                    </p>
                   </div>
                 </div>
 
@@ -128,6 +148,8 @@ const Admission = () => {
                     <GraduationCap className="h-4 w-4" /> {loading ? "Submitting..." : "Submit Application"}
                   </Button>
                 </form>
+                  </>
+                )}
               </CardContent>
             </Card>
           </ScrollReveal>

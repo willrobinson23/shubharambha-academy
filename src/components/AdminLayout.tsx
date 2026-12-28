@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { Link, useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import {
-  LayoutDashboard, Calendar, GraduationCap, MessageSquare, Settings, LogOut, Menu, Star, ImagePlus, Users, Medal, Megaphone, Video
+  LayoutDashboard, Calendar, GraduationCap, MessageSquare, Settings, LogOut, Menu, Star, ImagePlus, Users, Medal, Megaphone, Video, Bot
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ const navItems = [
   { label: "Achievers", path: "/admin/achievers", icon: Medal },
   { label: "Marquee", path: "/admin/marquee", icon: Megaphone },
   { label: "Videos", path: "/admin/videos", icon: Video },
+  { label: "Mr. Shubhu AI", path: "/admin/chatbot", icon: Bot },
   { label: "Popup Settings", path: "/admin/popup", icon: ImagePlus },
   { label: "Settings", path: "/admin/settings", icon: Settings },
 ];

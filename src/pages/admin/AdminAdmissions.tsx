@@ -1,17 +1,48 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminLayout } from "@/components/AdminLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Trash2, Phone, CheckCircle2, Mail } from "lucide-react";
+import { Trash2, Phone, CheckCircle2, Mail, Bot } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { useChatbotData } from "@/hooks/useChatbotData";
+import { CHATBOT_SETTINGS_KEY } from "@/lib/chatbot";
 
 const AdminAdmissions = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { settings: chatbotSettings } = useChatbotData(false);
+
+  const toggleAdmissionsMutation = useMutation({
+    mutationFn: async (admissionsOpen: boolean) => {
+      const next = { ...chatbotSettings, admissionsOpen };
+      const { error } = await supabase
+        .from("site_stats")
+        .upsert(
+          { key: CHATBOT_SETTINGS_KEY, value: JSON.stringify(next) },
+          { onConflict: "key" }
+        );
+      if (error) throw error;
+      return admissionsOpen;
+    },
+    onSuccess: (open) => {
+      qc.invalidateQueries({ queryKey: ["site-stats"] });
+      toast({
+        title: open
+          ? "Admissions opened on site & Mr. Shubhu!"
+          : "Admissions closed on site & Mr. Shubhu.",
+      });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Failed to update status", description: err.message, variant: "destructive" });
+    },
+  });
 
   const { data: admissions, isLoading } = useQuery({
     queryKey: ["admin-admissions"],
@@ -40,7 +71,27 @@ const AdminAdmissions = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <h2 className="text-xl font-display font-bold">Admission Applications</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-xl font-display font-bold">Admission Applications</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2">
+              <Switch
+                id="quick-admissions-open"
+                checked={chatbotSettings.admissionsOpen}
+                disabled={toggleAdmissionsMutation.isPending}
+                onCheckedChange={(checked) => toggleAdmissionsMutation.mutate(checked)}
+              />
+              <Label htmlFor="quick-admissions-open" className="text-xs sm:text-sm font-medium cursor-pointer">
+                {chatbotSettings.admissionsOpen ? "New Admissions: Open" : "New Admissions: Closed"}
+              </Label>
+            </div>
+            <Link to="/admin/chatbot">
+              <Button size="sm" variant="outline" className="gap-1.5">
+                <Bot className="h-4 w-4" /> Mr. Shubhu Controls
+              </Button>
+            </Link>
+          </div>
+        </div>
         <Card>
           <CardContent className="p-0">
             {isLoading ? <p className="p-6">Loading...</p> : admissions && admissions.length > 0 ? (

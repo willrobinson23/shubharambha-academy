@@ -3,6 +3,7 @@ import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { StickyAdmissionCTA } from "./StickyAdmissionCTA";
 import { UpdateMarquee } from "./UpdateMarquee";
+import { MrShubhuChatbot } from "./MrShubhuChatbot";
 import { useMarqueeData } from "@/hooks/useMarqueeData";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ export const PublicLayout = ({ children }: { children: ReactNode }) => {
       </main>
       <Footer />
       <StickyAdmissionCTA />
+      <MrShubhuChatbot />
     </div>
   );
 };

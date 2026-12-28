@@ -29,6 +29,7 @@ import AdminAchievers from "./pages/admin/AdminAchievers";
 import AdminPopup from "./pages/admin/AdminPopup";
 import AdminMarquee from "./pages/admin/AdminMarquee";
 import AdminVideos from "./pages/admin/AdminVideos";
+import AdminChatbot from "./pages/admin/AdminChatbot";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient({
@@ -73,6 +74,7 @@ const App = () => (
             <Route path="/admin/popup" element={<AdminPopup />} />
             <Route path="/admin/marquee" element={<AdminMarquee />} />
             <Route path="/admin/videos" element={<AdminVideos />} />
+            <Route path="/admin/chatbot" element={<AdminChatbot />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
