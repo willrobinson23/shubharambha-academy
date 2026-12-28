@@ -44,6 +44,17 @@ describe("Mr. Shubhu chatbot", () => {
     const howAreYouReply = generateMrShubhuReply("how are you", DEFAULT_CHATBOT_SETTINGS, MOCK_KNOWLEDGE);
     expect(howAreYouReply.text.toLowerCase()).toContain("doing great");
     expect(howAreYouReply.text.toLowerCase()).toContain("how are you");
+
+    const okQuestion = generateMrShubhuReply(
+      "okay tell me about our school and recent events",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(okQuestion.text.toLowerCase()).not.toContain("you're very welcome");
+    expect(okQuestion.text).toContain("Blanket Donation Event");
+
+    const okOnly = generateMrShubhuReply("okay", DEFAULT_CHATBOT_SETTINGS, MOCK_KNOWLEDGE);
+    expect(okOnly.text.toLowerCase()).toContain("got it");
   });
 
   it("starts admission flow when admissionsOpen is true and blocks when false", () => {

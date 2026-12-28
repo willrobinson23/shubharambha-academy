@@ -110,6 +110,71 @@ function matchSpecificEventOrNews(
   return null;
 }
 
+const STANDALONE_GREETING_RE =
+  /^(h+i+|h+e+y+|h+e+l+o+|h+l+o+|namaste+|namaskar|good morning|good afternoon|good evening|yo+|hola|sup)[\s!.?,]*$/;
+
+const STANDALONE_ACK_RE =
+  /^(ok|okay|alright|got it|cool|nice|great|awesome)[\s!.?,]*$/;
+
+const STANDALONE_THANKS_RE =
+  /^(thanks|thank you|thanks a lot|thank you so much|thx|ty|dhanyabad)[\s!.?,]*$/;
+
+const STANDALONE_BYE_RE =
+  /^(bye|goodbye|see you|good night|take care)[\s!.?,]*$/;
+
+function isStandaloneSmallTalk(q: string): boolean {
+  const words = q.split(/\s+/).filter(Boolean);
+  if (
+    STANDALONE_GREETING_RE.test(q) ||
+    STANDALONE_ACK_RE.test(q) ||
+    STANDALONE_THANKS_RE.test(q) ||
+    STANDALONE_BYE_RE.test(q)
+  ) {
+    return true;
+  }
+  if (
+    words.length <= 6 &&
+    includesAny(q, [
+      "how are you",
+      "how r u",
+      "how are u",
+      "how do you do",
+      "how's it going",
+      "hows it going",
+      "sanchai",
+      "k chha",
+      "kasto chha",
+    ])
+  ) {
+    return true;
+  }
+  if (
+    words.length <= 5 &&
+    includesAny(q, [
+      "i am fine",
+      "i'm fine",
+      "im fine",
+      "i am good",
+      "i'm good",
+      "im good",
+      "doing good",
+      "doing well",
+      "doing great",
+      "all good",
+      "sabai thik",
+      "thik chha",
+      "what are you doing",
+      "what r u doing",
+      "whats up",
+      "what's up",
+      "wyd",
+    ])
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function generateMrShubhuReply(
   rawQuery: string,
   settings: ChatbotSettings,
@@ -125,16 +190,21 @@ export function generateMrShubhuReply(
     };
   }
 
-  // 1. Natural Conversational Replies ("how are you", "hi", "i'm fine", etc.)
-  if (includesAny(q, ["how are you", "how r u", "how do you do", "how's it going", "hows it going", "how are u", "sanchai", "k chha", "kasto chha"])) {
+  // 1. Natural Conversational Replies (ONLY when the message is standalone small talk!)
+  const wordCount = q.split(/\s+/).filter(Boolean).length;
+
+  if (
+    wordCount <= 6 &&
+    includesAny(q, ["how are you", "how r u", "how do you do", "how's it going", "hows it going", "how are u", "sanchai", "k chha", "kasto chha"])
+  ) {
     const alsoSaidHi = /^(h+i+|h+e+y+|h+e+l+o+|namaste+)/.test(q);
     return {
-      text: `${alsoSaidHi ? "Hey there! " : ""}I'm doing great, thank you for asking! 😊 Always charged up and happy to chat with you.\n\nHow are you doing today? Feel free to ask me anything about Shubharambha Academy — or just say hi!`,
+      text: `${alsoSaidHi ? "Hey there! " : ""}I'm doing great, thank you for asking! How are you doing today? Feel free to ask me anything about Shubharambha Academy.`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
 
-  if (/^(h+i+|h+e+y+|h+e+l+o+|h+l+o+|namaste+|namaskar|good morning|good afternoon|good evening|yo+|hola|sup)\b/.test(q)) {
+  if (STANDALONE_GREETING_RE.test(q)) {
     const greetingPrefix = q.includes("morning")
       ? "Good morning!"
       : q.includes("afternoon")
@@ -149,59 +219,79 @@ export function generateMrShubhuReply(
     };
   }
 
-  if (includesAny(q, ["i am fine", "i'm fine", "im fine", "i am good", "i'm good", "im good", "doing good", "doing well", "doing great", "all good", "sabai thik", "thik chha"])) {
+  if (
+    wordCount <= 5 &&
+    includesAny(q, ["i am fine", "i'm fine", "im fine", "i am good", "i'm good", "im good", "doing good", "doing well", "doing great", "all good", "sabai thik", "thik chha"])
+  ) {
     return {
-      text: `Glad to hear you're doing well! 😄 What brings you to Shubharambha Academy today? I'm right here if you'd like to explore our classes, check recent events, or register for admission.`,
+      text: `Glad to hear you're doing well! What would you like to know or do today?`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
 
-  if (includesAny(q, ["what are you doing", "what r u doing", "whats up", "what's up", "wyd"])) {
+  if (
+    wordCount <= 5 &&
+    includesAny(q, ["what are you doing", "what r u doing", "whats up", "what's up", "wyd"])
+  ) {
     return {
-      text: `Just strolling around the Shubharambha Academy website waiting to help awesome visitors like you! 🤖✨ What's on your mind?`,
+      text: `Just hanging out here ready to help! What's on your mind?`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
 
-  if (includesAny(q, ["tell me a joke", "joke", "make me laugh", "funny"])) {
+  if (wordCount <= 6 && includesAny(q, ["tell me a joke", "joke", "make me laugh"])) {
     return {
-      text: `Why did the robot go back to school? 🤖\nBecause it wanted to improve its *byte*-sized knowledge! 😄\n\nAnyway, how can I help you today?`,
+      text: `Why did the robot go back to school?\nBecause it wanted to improve its byte-sized knowledge!\n\nHow can I help you today?`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
 
-  if (includesAny(q, ["you are cute", "cute robot", "love you", "nice to meet you", "good bot", "smart bot"])) {
+  if (
+    wordCount <= 6 &&
+    includesAny(q, ["you are cute", "cute robot", "love you", "nice to meet you", "good bot", "smart bot"])
+  ) {
     return {
-      text: `Aww, thank you! That made my circuits smile! 💛💙 Let me know if there's anything I can help you find or do on our site.`,
+      text: `Thank you! Let me know if there's anything I can help you find or do on our site.`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
 
-  if (includesAny(q, ["nepali", "can you speak nepali", "bughchau", "bujhchau"])) {
+  if (wordCount <= 6 && includesAny(q, ["can you speak nepali", "bughchau", "bujhchau"])) {
     return {
-      text: `Yes! Hajur, ma Nepali ra English dubai bujhchhu ra sakesamma ramro sahayog garchhu! 😊 Tapai school ko barema ke janna chahanuhunchha?`,
+      text: `Yes! Hajur, ma Nepali ra English dubai bujhchhu ra sakesamma ramro sahayog garchhu! Tapai school ko barema ke janna chahanuhunchha?`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
 
-  // 1b. Thanks / Goodbyes / Positive Acknowledgments
-  if (/^(thanks|thank you|thx|ty|dhanyabad|ok|okay|cool|nice|great|awesome|bye|goodbye|see you|good night)\b/.test(q)) {
-    if (includesAny(q, ["bye", "goodbye", "see you", "good night"])) {
-      return {
-        text: `Goodbye! Have a wonderful rest of your day. Whenever you need anything about Shubharambha Academy, just click on me! 👋`,
-        quickReplies: buildDefaultQuickReplies(settings),
-      };
-    }
+  // 1b. Standalone Thanks / Goodbyes / Acknowledgments
+  if (STANDALONE_BYE_RE.test(q)) {
     return {
-      text: `You're very welcome! 😊 Is there anything else I can help you with — like checking events, registering for admission, or sharing a review?`,
+      text: `Goodbye! Have a wonderful rest of your day. Whenever you need anything about Shubharambha Academy, just click on me!`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (STANDALONE_THANKS_RE.test(q)) {
+    return {
+      text: `You're very welcome! Let me know if there's anything else I can help you with.`,
+      quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  if (STANDALONE_ACK_RE.test(q)) {
+    return {
+      text: `Got it! What would you like to ask or check next?`,
       quickReplies: buildDefaultQuickReplies(settings),
     };
   }
 
   // 2. Identity & Capabilities
-  if (includesAny(q, ["who are you", "your name", "mr shubhu", "mr. shubhu", "what can you do", "help me", "are you a robot", "are you ai", "who made you"])) {
+  if (
+    wordCount <= 8 &&
+    includesAny(q, ["who are you", "your name", "what can you do", "are you a robot", "are you ai", "who made you"])
+  ) {
     return {
-      text: `I'm ${botName}, Shubharambha Academy's friendly blue-and-yellow AI assistant! 🤖💙💛\n\nYou can talk to me naturally — I can tell you about our classes, live events, news, teachers, top SEE achievers, and gallery, or help you ${
+      text: `I'm ${botName}, Shubharambha Academy's AI assistant!\n\nYou can talk to me naturally — I can tell you about our classes, live events, news, teachers, top SEE achievers, and gallery, or help you ${
         settings.admissionsOpen
           ? `register for admission (${settings.admissionsAcademicYear} Open) and `
           : ""
@@ -584,33 +674,9 @@ export async function askMrShubhuWithOptionalAI(
     "";
 
   const q = query.trim().toLowerCase();
-  const isInstantLocalIntent =
-    /^(h+i+|h+e+y+|h+e+l+o+|h+l+o+|namaste+|namaskar|good morning|good afternoon|good evening|yo+|hola|sup|thanks|thank you|thx|ty|dhanyabad|ok|okay|cool|nice|great|awesome|bye|goodbye|see you|good night)\b/.test(
-      q
-    ) ||
-    includesAny(q, [
-      "how are you",
-      "how r u",
-      "how are u",
-      "how do you do",
-      "how's it going",
-      "hows it going",
-      "i am fine",
-      "i'm fine",
-      "im fine",
-      "i am good",
-      "i'm good",
-      "im good",
-      "sanchai",
-      "k chha",
-      "who are you",
-      "your name",
-      "what are you doing",
-      "tell me a joke",
-      "you are cute",
-    ]);
+  const isInstantLocalIntent = isStandaloneSmallTalk(q);
 
-  // Instant 0ms response for greetings, small talk, structured flows, or when no API key is set
+  // Instant 0ms response for standalone greetings, small talk, structured flows, or when no API key is set
   if (localReply.startFlow || isInstantLocalIntent || !apiKey) {
     return localReply;
   }
