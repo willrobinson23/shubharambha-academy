@@ -12,7 +12,8 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
+import { ChevronLeft, ChevronRight, Film, Play } from "lucide-react";
 import {
   HOME_VIDEOS_LIST_KEY,
   HOME_VIDEOS_SETTINGS_KEY,
@@ -179,96 +180,180 @@ export const ExploreVideosSection = () => {
           </div>
         ) : (
           <ScrollReveal delay={0.15}>
-            <div className="max-w-4xl mx-auto relative">
+            <div className={cn("mx-auto relative", activeVideos.length > 1 ? "max-w-6xl" : "max-w-4xl")}>
               <Carousel
                 setApi={setCarouselApi}
                 opts={{ align: "center", loop: activeVideos.length > 1 }}
                 className="w-full"
               >
-                <CarouselContent>
-                  {activeVideos.map((video, idx) => (
-                    <CarouselItem key={video.id}>
-                      <div className="space-y-4">
-                        <div className="rounded-2xl overflow-hidden shadow-2xl border-4 border-white/50 relative bg-black aspect-video">
-                          <VideoPlayerFrame
-                            video={video}
-                            autoplay={idx === 0 && settings.autoplayFeatured}
-                            isActive={idx === currentSlide}
-                          />
-                        </div>
-
-                        {(activeVideos.length > 1 || video.description) && (
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-                            <div>
-                              <h3 className="font-display font-semibold text-lg sm:text-xl">
-                                {video.title}
-                              </h3>
-                              {video.description && (
-                                <p className="text-sm text-muted-foreground mt-0.5">
-                                  {video.description}
-                                </p>
-                              )}
-                            </div>
-                            {activeVideos.length > 1 && (
-                              <span className="text-xs font-medium text-muted-foreground shrink-0">
-                                {idx + 1} / {activeVideos.length}
-                              </span>
+                <CarouselContent className={activeVideos.length > 1 ? "-ml-3 md:-ml-6" : ""}>
+                  {activeVideos.map((video, idx) => {
+                    const isActive = idx === currentSlide;
+                    return (
+                      <CarouselItem
+                        key={video.id}
+                        className={
+                          activeVideos.length > 1
+                            ? "pl-3 md:pl-6 basis-[88%] sm:basis-[82%] md:basis-[74%]"
+                            : ""
+                        }
+                      >
+                        <div
+                          className={cn(
+                            "space-y-4 transition-all duration-300",
+                            activeVideos.length > 1 && !isActive && "opacity-60 scale-[0.94] hover:opacity-85"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "rounded-2xl overflow-hidden shadow-2xl border-4 relative bg-black aspect-video transition-colors",
+                              isActive ? "border-primary/40" : "border-white/40"
+                            )}
+                          >
+                            <VideoPlayerFrame
+                              video={video}
+                              autoplay={idx === 0 && settings.autoplayFeatured}
+                              isActive={isActive}
+                            />
+                            {activeVideos.length > 1 && !isActive && (
+                              <button
+                                type="button"
+                                aria-label={`Focus video: ${video.title}`}
+                                onClick={() => carouselApi?.scrollTo(idx)}
+                                className="absolute inset-0 z-10 bg-black/20 hover:bg-black/10 transition-colors flex items-center justify-center cursor-pointer"
+                              >
+                                <span className="h-12 w-12 rounded-full bg-white/90 text-zinc-950 flex items-center justify-center shadow-lg">
+                                  <Play className="h-5 w-5 ml-0.5" />
+                                </span>
+                              </button>
                             )}
                           </div>
-                        )}
-                      </div>
-                    </CarouselItem>
-                  ))}
+
+                          {(activeVideos.length > 1 || video.description) && (
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+                              <div>
+                                <h3 className="font-display font-semibold text-lg sm:text-xl">
+                                  {video.title}
+                                </h3>
+                                {video.description && (
+                                  <p className="text-sm text-muted-foreground mt-0.5">
+                                    {video.description}
+                                  </p>
+                                )}
+                              </div>
+                              {activeVideos.length > 1 && (
+                                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary shrink-0 w-fit">
+                                  {idx + 1} / {activeVideos.length}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </CarouselItem>
+                    );
+                  })}
                 </CarouselContent>
 
                 {activeVideos.length > 1 && (
                   <>
-                    <CarouselPrevious className="hidden md:flex -left-12 lg:-left-16 h-11 w-11 border-2 hover:bg-primary hover:text-white" />
-                    <CarouselNext className="hidden md:flex -right-12 lg:-right-16 h-11 w-11 border-2 hover:bg-primary hover:text-white" />
+                    <CarouselPrevious className="left-2 md:-left-4 lg:-left-6 h-10 w-10 border-2 bg-background/90 backdrop-blur-sm hover:bg-primary hover:text-white shadow-lg" />
+                    <CarouselNext className="right-2 md:-right-4 lg:-right-6 h-10 w-10 border-2 bg-background/90 backdrop-blur-sm hover:bg-primary hover:text-white shadow-lg" />
                   </>
                 )}
               </Carousel>
 
               {activeVideos.length > 1 && (
-                <div className="mt-5 flex items-center justify-center gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="md:hidden h-8 w-8 rounded-full"
-                    onClick={() => carouselApi?.scrollPrev()}
-                    aria-label="Previous video"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
+                <div className="mt-6 space-y-5 max-w-4xl mx-auto">
+                  {/* Visible Range Slider + Arrow Bar */}
+                  <div className="flex items-center gap-3 px-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 rounded-full shrink-0"
+                      onClick={() => carouselApi?.scrollPrev()}
+                      aria-label="Previous video"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
 
-                  <div className="flex items-center gap-1.5">
-                    {activeVideos.map((video, idx) => (
-                      <button
-                        key={video.id}
-                        type="button"
-                        aria-label={`Go to video ${idx + 1}: ${video.title}`}
-                        onClick={() => carouselApi?.scrollTo(idx)}
-                        className={cn(
-                          "h-2.5 rounded-full transition-all duration-300",
-                          idx === currentSlide
-                            ? "w-7 bg-primary"
-                            : "w-2.5 bg-primary/25 hover:bg-primary/50"
-                        )}
+                    <div className="flex-1">
+                      <Slider
+                        value={[currentSlide]}
+                        min={0}
+                        max={activeVideos.length - 1}
+                        step={1}
+                        aria-label="Slide through videos"
+                        onValueChange={(vals) => {
+                          if (typeof vals[0] === "number") {
+                            carouselApi?.scrollTo(vals[0]);
+                          }
+                        }}
                       />
-                    ))}
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-8 w-8 rounded-full shrink-0"
+                      onClick={() => carouselApi?.scrollNext()}
+                      aria-label="Next video"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
                   </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="md:hidden h-8 w-8 rounded-full"
-                    onClick={() => carouselApi?.scrollNext()}
-                    aria-label="Next video"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
+                  {/* Visible Thumbnail Slider Strip */}
+                  <div className="flex items-stretch gap-3 overflow-x-auto pb-2 px-1">
+                    {activeVideos.map((video, idx) => {
+                      const isSelected = idx === currentSlide;
+                      const embed = getVideoEmbedInfo(video.videoUrl);
+                      const thumb = video.posterUrl || embed.autoPoster;
+
+                      return (
+                        <button
+                          key={video.id}
+                          type="button"
+                          onClick={() => carouselApi?.scrollTo(idx)}
+                          className={cn(
+                            "group shrink-0 w-44 sm:w-52 text-left rounded-xl border p-2 transition-all duration-200 flex items-center gap-2.5 bg-background",
+                            isSelected
+                              ? "border-primary ring-2 ring-primary/25 shadow-md"
+                              : "border-border/70 hover:border-primary/40 opacity-80 hover:opacity-100"
+                          )}
+                        >
+                          <div className="relative h-12 w-16 rounded-lg overflow-hidden bg-zinc-900 shrink-0 flex items-center justify-center">
+                            {thumb ? (
+                              <img
+                                src={thumb}
+                                alt={video.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                            ) : (
+                              <Film className="h-4 w-4 text-white/60" />
+                            )}
+                            <span
+                              className={cn(
+                                "absolute inset-0 flex items-center justify-center bg-black/30",
+                                isSelected && "bg-primary/25"
+                              )}
+                            >
+                              <Play className="h-3.5 w-3.5 text-white fill-white" />
+                            </span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">
+                              {isSelected ? "Active" : `Video ${idx + 1}`}
+                            </span>
+                            <p className="text-xs font-medium truncate text-foreground">
+                              {video.title}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
