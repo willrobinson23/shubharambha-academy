@@ -532,7 +532,7 @@ export const MrShubhuChatbot = () => {
               <Shubhu3DRobot animation={stageAnim} orbit="15deg 82deg auto" />
             </div>
             {(stageAnim === "Think" || stageAnim === "Talk" || stageAnim === "Wave") && (
-              <span className="mb-2 ml-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20 shadow-md animate-in fade-in zoom-in-95 duration-200">
+              <span className="mb-2 -ml-4 sm:-ml-5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20 shadow-md animate-in fade-in zoom-in-95 duration-200">
                 {stageAnim === "Think"
                   ? "Thinking..."
                   : stageAnim === "Talk"
