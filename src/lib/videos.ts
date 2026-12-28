@@ -1,4 +1,4 @@
-export type VideoSectionLayout = "featured_playlist" | "grid";
+export type VideoSectionLayout = "carousel" | "grid";
 
 export interface HomeVideoItem {
   id: string;
@@ -27,7 +27,7 @@ export const DEFAULT_HOME_VIDEOS_SETTINGS: HomeVideosSettings = {
   title: "Explore Us",
   subtitle:
     "Take a glimpse into our vibrant campus life, academic excellence, and student activities.",
-  layout: "featured_playlist",
+  layout: "carousel",
   autoplayFeatured: true,
 };
 
@@ -48,9 +48,12 @@ export function parseHomeVideosSettings(raw?: string | null): HomeVideosSettings
   if (!raw) return DEFAULT_HOME_VIDEOS_SETTINGS;
   try {
     const parsed = JSON.parse(raw);
+    const normalizedLayout: VideoSectionLayout =
+      parsed?.layout === "grid" ? "grid" : "carousel";
     return {
       ...DEFAULT_HOME_VIDEOS_SETTINGS,
       ...parsed,
+      layout: normalizedLayout,
     };
   } catch {
     return DEFAULT_HOME_VIDEOS_SETTINGS;

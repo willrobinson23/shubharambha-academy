@@ -11,6 +11,8 @@ import {
 describe("video helpers", () => {
   it("falls back to default settings and default video when site_stats keys are unset", () => {
     expect(parseHomeVideosSettings(null)).toEqual(DEFAULT_HOME_VIDEOS_SETTINGS);
+    expect(parseHomeVideosSettings(JSON.stringify({ layout: "featured_playlist" })).layout).toBe("carousel");
+    expect(parseHomeVideosSettings(JSON.stringify({ layout: "grid" })).layout).toBe("grid");
     expect(parseHomeVideosList(null)).toEqual(DEFAULT_HOME_VIDEOS);
     expect(parseHomeVideosList(undefined)).toEqual(DEFAULT_HOME_VIDEOS);
   });

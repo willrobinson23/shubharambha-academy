@@ -357,7 +357,7 @@ const AdminVideos = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="featured_playlist">Featured Player + Playlist</SelectItem>
+                    <SelectItem value="carousel">Video Carousel</SelectItem>
                     <SelectItem value="grid">Multi-Video Grid</SelectItem>
                   </SelectContent>
                 </Select>
