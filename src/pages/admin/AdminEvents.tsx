@@ -10,9 +10,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Pencil, Trash2, Calendar, UploadCloud, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Calendar, UploadCloud, X, Star } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { useHighlights } from "@/hooks/useHighlights";
+import { cn } from "@/lib/utils";
 
 type EventForm = { title: string; description: string; event_date: string; image_url: string };
 const emptyForm: EventForm = { title: "", description: "", event_date: "", image_url: "" };
@@ -20,6 +22,7 @@ const emptyForm: EventForm = { title: "", description: "", event_date: "", image
 const AdminEvents = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const { isEventHighlighted, toggleHighlight, isUpdating } = useHighlights();
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<EventForm>(emptyForm);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -204,19 +207,38 @@ const AdminEvents = () => {
 
         {isLoading ? <p>Loading...</p> : events && events.length > 0 ? (
           <div className="space-y-3">
-            {events.map(event => (
-              <Card key={event.id}>
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
+            {events.map(event => {
+              const highlighted = isEventHighlighted(event.id);
+              return (
+              <Card key={event.id} className={highlighted ? "border-amber-400/60 bg-amber-50/30 dark:bg-amber-950/10" : ""}>
+                <CardContent className="p-4 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                       <Calendar className="h-5 w-5 text-primary" />
                     </div>
-                    <div>
-                      <p className="font-medium">{event.title}</p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium truncate">{event.title}</p>
+                        {highlighted && (
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                            Highlighted
+                          </span>
+                        )}
+                      </div>
                       <p className="text-sm text-muted-foreground">{format(new Date(event.event_date), "MMM d, yyyy")}</p>
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-1.5 shrink-0">
+                    <Button
+                      variant={highlighted ? "secondary" : "ghost"}
+                      size="icon"
+                      disabled={isUpdating}
+                      onClick={() => toggleHighlight("event", event.id)}
+                      title={highlighted ? "Remove highlight" : "Highlight on Home & Marquee"}
+                      className={cn(highlighted && "bg-amber-100 hover:bg-amber-200 text-amber-700")}
+                    >
+                      <Star className={cn("h-4 w-4", highlighted && "fill-amber-500 text-amber-500")} />
+                    </Button>
                     <Button variant="ghost" size="icon" onClick={() => openEdit(event)}><Pencil className="h-4 w-4" /></Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -236,7 +258,8 @@ const AdminEvents = () => {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         ) : <p className="text-muted-foreground">No events yet.</p>}
       </div>

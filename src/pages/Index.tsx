@@ -4,14 +4,21 @@ import { ReviewForm } from "@/components/ReviewForm";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { PublicLayout } from "@/components/PublicLayout";
+import { SpotlightHighlights, type SpotlightItem } from "@/components/SpotlightHighlights";
+import {
+  HIGHLIGHTED_ITEMS_KEY,
+  MARQUEE_HIGHLIGHTS_KEY,
+  parseHighlightedItems,
+  parseMarqueeHighlights,
+} from "@/lib/marquee";
 import {
   GraduationCap, Users, Award, Clock, FlaskConical, Bus,
-  BookOpen, Shield, Quote, Calendar, ArrowRight, X
+  BookOpen, Shield, Quote, Calendar, ArrowRight, X, Star
 } from "lucide-react";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { format } from "date-fns";
 import {
   Carousel,
@@ -79,6 +86,7 @@ const Index = () => {
   const [currentBg, setCurrentBg] = useState(0);
   const [showPopup, setShowPopup] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [detailItem, setDetailItem] = useState<SpotlightItem | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -106,7 +114,7 @@ const Index = () => {
   const { data: events } = useQuery({
     queryKey: ["featured-events"],
     queryFn: async () => {
-      const { data } = await supabase.from("events").select("*").order("event_date", { ascending: true }).limit(3);
+      const { data } = await supabase.from("events").select("*").order("event_date", { ascending: false }).limit(20);
       return data || [];
     },
   });
@@ -114,7 +122,7 @@ const Index = () => {
   const { data: latestNews } = useQuery({
     queryKey: ["latest-news"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("news").select("*").order("news_date", { ascending: false }).limit(3);
+      const { data, error } = await supabase.from("news").select("*").order("news_date", { ascending: false }).limit(20);
       if (error && error.code !== "42P01") throw error;
       return data || [];
     },
@@ -150,6 +158,84 @@ const Index = () => {
   const popupActive = getStat("popup_active") === "true";
   const popupImageUrl = getStat("popup_image_url");
   const popupLinkUrl = getStat("popup_link_url");
+
+  const highlightedConfig = useMemo(
+    () => parseHighlightedItems(stats?.find((s) => s.key === HIGHLIGHTED_ITEMS_KEY)?.value),
+    [stats]
+  );
+
+  const customHighlights = useMemo(
+    () => parseMarqueeHighlights(stats?.find((s) => s.key === MARQUEE_HIGHLIGHTS_KEY)?.value),
+    [stats]
+  );
+
+  const spotlightItems = useMemo<SpotlightItem[]>(() => {
+    const activeCustom = customHighlights.filter(
+      (h) => h.active && h.showOnHome !== false && h.title.trim().length > 0
+    );
+    const orderedCustom = [
+      ...activeCustom.filter((h) => h.pinned),
+      ...activeCustom.filter((h) => !h.pinned),
+    ].map<SpotlightItem>((h) => ({
+      id: `custom-${h.id}`,
+      title: h.title,
+      description: h.description,
+      badge: h.badge || "Highlight",
+      type: h.type,
+      imageUrl: h.imageUrl,
+      date: h.date,
+      link: h.link,
+      source: "custom",
+    }));
+
+    const eventSet = new Set(highlightedConfig.eventIds);
+    const featuredEventsList: SpotlightItem[] = (events || [])
+      .filter((ev) => eventSet.has(ev.id))
+      .map((ev) => ({
+        id: `event-${ev.id}`,
+        title: ev.title,
+        description: ev.description,
+        badge: "Featured Event",
+        type: "event",
+        imageUrl: ev.image_url,
+        date: ev.event_date,
+        link: "/events",
+        source: "event",
+      }));
+
+    const newsSet = new Set(highlightedConfig.newsIds);
+    const featuredNewsList: SpotlightItem[] = (latestNews || [])
+      .filter((n) => newsSet.has(n.id))
+      .map((n) => ({
+        id: `news-${n.id}`,
+        title: n.title,
+        description: n.description,
+        badge: "Featured News",
+        type: "news",
+        imageUrl: n.image_url,
+        date: n.news_date,
+        link: "/news",
+        source: "news",
+      }));
+
+    return [...orderedCustom, ...featuredEventsList, ...featuredNewsList];
+  }, [customHighlights, highlightedConfig, events, latestNews]);
+
+  const displayedEvents = useMemo(() => {
+    if (!events) return [];
+    const set = new Set(highlightedConfig.eventIds);
+    return [...events]
+      .sort((a, b) => Number(set.has(b.id)) - Number(set.has(a.id)))
+      .slice(0, 3);
+  }, [events, highlightedConfig.eventIds]);
+
+  const displayedNews = useMemo(() => {
+    if (!latestNews) return [];
+    const set = new Set(highlightedConfig.newsIds);
+    return [...latestNews]
+      .sort((a, b) => Number(set.has(b.id)) - Number(set.has(a.id)))
+      .slice(0, 3);
+  }, [latestNews, highlightedConfig.newsIds]);
 
   return (
     <PublicLayout>
@@ -363,8 +449,15 @@ const Index = () => {
         </div>
       </section>
 
+      {/* Featured Highlights Spotlight */}
+      <SpotlightHighlights
+        items={spotlightItems}
+        onImageClick={(url) => setSelectedImage(url)}
+        onReadMore={(item) => setDetailItem(item)}
+      />
+
       {/* Featured Events */}
-      {events && events.length > 0 && (
+      {displayedEvents.length > 0 && (
         <section className="py-12 sm:py-20 bg-secondary/50">
           <div className="container mx-auto px-4">
             <ScrollReveal>
@@ -379,9 +472,16 @@ const Index = () => {
               </div>
             </ScrollReveal>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {events.map((event, i) => (
+              {displayedEvents.map((event, i) => {
+                const isHighlighted = highlightedConfig.eventIds.includes(event.id);
+                return (
                 <ScrollReveal key={event.id} delay={i * 0.1}>
-                  <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full flex flex-col">
+                  <Card className={`overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full flex flex-col relative ${isHighlighted ? "border-amber-400/70 ring-1 ring-amber-400/40" : ""}`}>
+                    {isHighlighted && (
+                      <span className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold text-zinc-950 text-[10px] font-bold uppercase tracking-wider shadow">
+                        <Star className="h-3 w-3 fill-zinc-950" /> Highlighted
+                      </span>
+                    )}
                     {event.image_url ? (
                       <div
                         className="h-48 overflow-hidden shrink-0 cursor-pointer"
@@ -394,16 +494,40 @@ const Index = () => {
                         <Calendar className="h-12 w-12 text-primary/50" />
                       </div>
                     )}
-                    <CardContent className="p-6">
-                      <span className="text-xs font-semibold text-gold uppercase tracking-wider">
-                        {format(new Date(event.event_date), "MMMM d, yyyy")}
-                      </span>
-                      <h3 className="text-lg font-display font-semibold mt-2">{event.title}</h3>
-                      <p className="text-muted-foreground text-sm mt-2 line-clamp-2">{event.description}</p>
+                    <CardContent className="p-6 flex-1 flex flex-col justify-between">
+                      <div>
+                        <span className="text-xs font-semibold text-gold uppercase tracking-wider">
+                          {format(new Date(event.event_date), "MMMM d, yyyy")}
+                        </span>
+                        <h3 className="text-lg font-display font-semibold mt-2">{event.title}</h3>
+                        <p className="text-muted-foreground text-sm mt-2 line-clamp-2">{event.description}</p>
+                      </div>
+                      {event.description && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDetailItem({
+                              id: `event-${event.id}`,
+                              title: event.title,
+                              description: event.description,
+                              badge: isHighlighted ? "Featured Event" : "Event",
+                              type: "event",
+                              imageUrl: event.image_url,
+                              date: event.event_date,
+                              link: "/events",
+                              source: "event",
+                            })
+                          }
+                          className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline w-fit"
+                        >
+                          Read Full Description <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </CardContent>
                   </Card>
                 </ScrollReveal>
-              ))}
+                );
+              })}
             </div>
             <Link to="/events" className="md:hidden mt-6 block">
               <Button variant="outline" className="w-full gap-2">View All Events <ArrowRight className="h-4 w-4" /></Button>
@@ -413,7 +537,7 @@ const Index = () => {
       )}
 
       {/* Latest News */}
-      {latestNews && latestNews.length > 0 && (
+      {displayedNews.length > 0 && (
         <section className="py-12 sm:py-20 bg-background border-t border-border/50">
           <div className="container mx-auto px-4">
             <ScrollReveal>
@@ -428,9 +552,16 @@ const Index = () => {
               </div>
             </ScrollReveal>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {latestNews.map((item, i) => (
+              {displayedNews.map((item, i) => {
+                const isHighlighted = highlightedConfig.newsIds.includes(item.id);
+                return (
                 <ScrollReveal key={item.id} delay={i * 0.1}>
-                  <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full flex flex-col border-border/50">
+                  <Card className={`overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full flex flex-col relative ${isHighlighted ? "border-amber-400/70 ring-1 ring-amber-400/40" : "border-border/50"}`}>
+                    {isHighlighted && (
+                      <span className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold text-zinc-950 text-[10px] font-bold uppercase tracking-wider shadow">
+                        <Star className="h-3 w-3 fill-zinc-950" /> Highlighted
+                      </span>
+                    )}
                     {item.image_url ? (
                       <div
                         className="h-48 overflow-hidden shrink-0 cursor-pointer"
@@ -443,16 +574,40 @@ const Index = () => {
                         <BookOpen className="h-12 w-12 text-primary/30" />
                       </div>
                     )}
-                    <CardContent className="p-6">
-                      <span className="text-xs font-semibold text-gold uppercase tracking-wider">
-                        {format(new Date(item.news_date), "MMMM d, yyyy")}
-                      </span>
-                      <h3 className="text-lg font-display font-semibold mt-2">{item.title}</h3>
-                      <p className="text-muted-foreground text-sm mt-2 line-clamp-2">{item.description}</p>
+                    <CardContent className="p-6 flex-1 flex flex-col justify-between">
+                      <div>
+                        <span className="text-xs font-semibold text-gold uppercase tracking-wider">
+                          {format(new Date(item.news_date), "MMMM d, yyyy")}
+                        </span>
+                        <h3 className="text-lg font-display font-semibold mt-2">{item.title}</h3>
+                        <p className="text-muted-foreground text-sm mt-2 line-clamp-2">{item.description}</p>
+                      </div>
+                      {item.description && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDetailItem({
+                              id: `news-${item.id}`,
+                              title: item.title,
+                              description: item.description,
+                              badge: isHighlighted ? "Featured News" : "News",
+                              type: "news",
+                              imageUrl: item.image_url,
+                              date: item.news_date,
+                              link: "/news",
+                              source: "news",
+                            })
+                          }
+                          className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline w-fit"
+                        >
+                          Read Full Description <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </CardContent>
                   </Card>
                 </ScrollReveal>
-              ))}
+                );
+              })}
             </div>
             <Link to="/news" className="md:hidden mt-6 block">
               <Button variant="outline" className="w-full gap-2">View All News <ArrowRight className="h-4 w-4" /></Button>
@@ -598,6 +753,64 @@ const Index = () => {
           </ScrollReveal>
         </div>
       </section>
+
+      <Dialog open={!!detailItem} onOpenChange={(open) => !open && setDetailItem(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          {detailItem && (
+            <>
+              <DialogHeader>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-gold/20 text-amber-700 dark:text-gold">
+                    {detailItem.badge}
+                  </span>
+                  {detailItem.date && !Number.isNaN(new Date(detailItem.date).getTime()) && (
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      {format(new Date(detailItem.date), "MMMM d, yyyy")}
+                    </span>
+                  )}
+                </div>
+                <DialogTitle className="text-xl sm:text-2xl font-display leading-snug">
+                  {detailItem.title}
+                </DialogTitle>
+              </DialogHeader>
+              {detailItem.imageUrl && (
+                <div
+                  className="rounded-lg overflow-hidden border bg-muted cursor-pointer"
+                  onClick={() => setSelectedImage(detailItem.imageUrl || null)}
+                >
+                  <img
+                    src={detailItem.imageUrl}
+                    alt={detailItem.title}
+                    className="w-full max-h-[340px] object-cover"
+                  />
+                </div>
+              )}
+              {detailItem.description && (
+                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed whitespace-pre-line">
+                  {detailItem.description}
+                </p>
+              )}
+              {detailItem.link && (
+                <div className="pt-2 flex justify-end">
+                  {detailItem.link.startsWith("http") ? (
+                    <a href={detailItem.link} target="_blank" rel="noopener noreferrer">
+                      <Button className="gap-2">
+                        Open Link <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </a>
+                  ) : (
+                    <Link to={detailItem.link} onClick={() => setDetailItem(null)}>
+                      <Button className="gap-2">
+                        View All <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!selectedImage} onOpenChange={(open) => !open && setSelectedImage(null)}>
         <DialogContent

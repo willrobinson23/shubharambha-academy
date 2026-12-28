@@ -6,13 +6,22 @@ export type MarqueeCustomType = "highlight" | "news" | "notice" | "event";
 export interface MarqueeCustomItem {
   id: string;
   title: string;
+  description?: string;
   badge: string;
   type: MarqueeCustomType;
   link?: string;
+  imageUrl?: string;
   active: boolean;
   pinned: boolean;
+  showInMarquee?: boolean;
+  showOnHome?: boolean;
   date?: string;
   createdAt: string;
+}
+
+export interface HighlightedItemsConfig {
+  eventIds: string[];
+  newsIds: string[];
 }
 
 export interface MarqueeSettings {
@@ -42,6 +51,7 @@ export interface MarqueeFeedItem {
 
 export const MARQUEE_SETTINGS_KEY = "marquee_settings";
 export const MARQUEE_HIGHLIGHTS_KEY = "marquee_highlights";
+export const HIGHLIGHTED_ITEMS_KEY = "highlighted_items";
 
 export const DEFAULT_MARQUEE_SETTINGS: MarqueeSettings = {
   enabled: true,
@@ -89,6 +99,23 @@ export function parseMarqueeHighlights(raw?: string | null): MarqueeCustomItem[]
     );
   } catch {
     return [];
+  }
+}
+
+export function parseHighlightedItems(raw?: string | null): HighlightedItemsConfig {
+  if (!raw) return { eventIds: [], newsIds: [] };
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      eventIds: Array.isArray(parsed?.eventIds)
+        ? parsed.eventIds.filter((id: unknown): id is string => typeof id === "string")
+        : [],
+      newsIds: Array.isArray(parsed?.newsIds)
+        ? parsed.newsIds.filter((id: unknown): id is string => typeof id === "string")
+        : [],
+    };
+  } catch {
+    return { eventIds: [], newsIds: [] };
   }
 }
 

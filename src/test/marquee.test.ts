@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   DEFAULT_MARQUEE_SETTINGS,
+  parseHighlightedItems,
   parseMarqueeHighlights,
   parseMarqueeSettings,
 } from "@/lib/marquee";
@@ -38,5 +39,15 @@ describe("marquee helpers", () => {
         ])
       )
     ).toHaveLength(1);
+  });
+
+  it("parses highlighted event and news IDs safely", () => {
+    expect(parseHighlightedItems(null)).toEqual({ eventIds: [], newsIds: [] });
+    expect(parseHighlightedItems("bad-json")).toEqual({ eventIds: [], newsIds: [] });
+    expect(
+      parseHighlightedItems(
+        JSON.stringify({ eventIds: ["e1", 123], newsIds: ["n1"] })
+      )
+    ).toEqual({ eventIds: ["e1"], newsIds: ["n1"] });
   });
 });

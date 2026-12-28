@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  HIGHLIGHTED_ITEMS_KEY,
   MARQUEE_HIGHLIGHTS_KEY,
   MARQUEE_SETTINGS_KEY,
   MarqueeCustomItem,
   MarqueeFeedItem,
   MarqueeSettings,
+  parseHighlightedItems,
   parseMarqueeHighlights,
   parseMarqueeSettings,
 } from "@/lib/marquee";
@@ -42,36 +44,43 @@ export function useMarqueeData(options: UseMarqueeDataOptions = {}) {
     return parseMarqueeHighlights(raw);
   }, [overrideHighlights, stats]);
 
+  const highlightedRefs = useMemo(() => {
+    const raw = stats?.find((s) => s.key === HIGHLIGHTED_ITEMS_KEY)?.value;
+    return parseHighlightedItems(raw);
+  }, [stats]);
+
   const { data: events } = useQuery({
-    queryKey: ["marquee-events", settings.eventsLimit],
-    enabled: settings.enabled && settings.includeEvents,
+    queryKey: ["marquee-events", settings.eventsLimit, highlightedRefs.eventIds.length],
+    enabled: settings.enabled && (settings.includeEvents || highlightedRefs.eventIds.length > 0),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("events")
         .select("id, title, event_date")
         .order("event_date", { ascending: false })
-        .limit(settings.eventsLimit);
+        .limit(20);
       if (error) throw error;
       return data || [];
     },
   });
 
   const { data: news } = useQuery({
-    queryKey: ["marquee-news", settings.newsLimit],
-    enabled: settings.enabled && settings.includeNews,
+    queryKey: ["marquee-news", settings.newsLimit, highlightedRefs.newsIds.length],
+    enabled: settings.enabled && (settings.includeNews || highlightedRefs.newsIds.length > 0),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("news")
         .select("id, title, news_date")
         .order("news_date", { ascending: false })
-        .limit(settings.newsLimit);
+        .limit(20);
       if (error && error.code !== "42P01") throw error;
       return data || [];
     },
   });
 
   const items = useMemo<MarqueeFeedItem[]>(() => {
-    const activeCustom = highlights.filter((item) => item.active && item.title.trim().length > 0);
+    const activeCustom = highlights.filter(
+      (item) => item.active && item.showInMarquee !== false && item.title.trim().length > 0
+    );
     const pinnedCustom: MarqueeFeedItem[] = activeCustom
       .filter((item) => item.pinned)
       .map((item) => ({
@@ -98,44 +107,87 @@ export function useMarqueeData(options: UseMarqueeDataOptions = {}) {
         pinned: false,
       }));
 
-    const autoFeed: MarqueeFeedItem[] = [];
+    const highlightedAutoFeed: MarqueeFeedItem[] = [];
+    const regularAutoFeed: MarqueeFeedItem[] = [];
 
-    if (settings.includeEvents && events) {
+    if (events) {
+      const highlightedSet = new Set(highlightedRefs.eventIds);
+      let regularAdded = 0;
       for (const ev of events) {
-        autoFeed.push({
-          id: `event-${ev.id}`,
-          title: ev.title,
-          badge: "Event",
-          type: "event",
-          link: "/events",
-          date: ev.event_date,
-          source: "event",
-        });
+        if (highlightedSet.has(ev.id)) {
+          highlightedAutoFeed.push({
+            id: `event-${ev.id}`,
+            title: ev.title,
+            badge: "Featured Event",
+            type: "event",
+            link: "/events",
+            date: ev.event_date,
+            source: "event",
+            pinned: true,
+          });
+        } else if (settings.includeEvents && regularAdded < settings.eventsLimit) {
+          regularAdded += 1;
+          regularAutoFeed.push({
+            id: `event-${ev.id}`,
+            title: ev.title,
+            badge: "Event",
+            type: "event",
+            link: "/events",
+            date: ev.event_date,
+            source: "event",
+          });
+        }
       }
     }
 
-    if (settings.includeNews && news) {
+    if (news) {
+      const highlightedSet = new Set(highlightedRefs.newsIds);
+      let regularAdded = 0;
       for (const item of news) {
-        autoFeed.push({
-          id: `news-${item.id}`,
-          title: item.title,
-          badge: "News",
-          type: "news",
-          link: "/news",
-          date: item.news_date,
-          source: "news",
-        });
+        if (highlightedSet.has(item.id)) {
+          highlightedAutoFeed.push({
+            id: `news-${item.id}`,
+            title: item.title,
+            badge: "Featured News",
+            type: "news",
+            link: "/news",
+            date: item.news_date,
+            source: "news",
+            pinned: true,
+          });
+        } else if (settings.includeNews && regularAdded < settings.newsLimit) {
+          regularAdded += 1;
+          regularAutoFeed.push({
+            id: `news-${item.id}`,
+            title: item.title,
+            badge: "News",
+            type: "news",
+            link: "/news",
+            date: item.news_date,
+            source: "news",
+          });
+        }
       }
     }
 
-    autoFeed.sort((a, b) => {
+    regularAutoFeed.sort((a, b) => {
       const aTime = a.date ? new Date(a.date).getTime() : 0;
       const bTime = b.date ? new Date(b.date).getTime() : 0;
       return bTime - aTime;
     });
 
-    return [...pinnedCustom, ...unpinnedCustom, ...autoFeed];
-  }, [highlights, settings.includeEvents, settings.includeNews, events, news]);
+    return [...pinnedCustom, ...highlightedAutoFeed, ...unpinnedCustom, ...regularAutoFeed];
+  }, [
+    highlights,
+    highlightedRefs.eventIds,
+    highlightedRefs.newsIds,
+    settings.includeEvents,
+    settings.eventsLimit,
+    settings.includeNews,
+    settings.newsLimit,
+    events,
+    news,
+  ]);
 
   const matchesPlacement =
     ignorePlacement || settings.placement === "all_pages" || location.pathname === "/";
