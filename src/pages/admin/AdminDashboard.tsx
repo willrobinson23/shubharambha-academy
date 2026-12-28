@@ -1,9 +1,12 @@
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminLayout } from "@/components/AdminLayout";
 import { Card, CardContent } from "@/components/ui/card";
-import { Calendar, GraduationCap, MessageSquare, TrendingUp, Star, Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Calendar, GraduationCap, MessageSquare, TrendingUp, Star, Mail, Megaphone, ArrowRight } from "lucide-react";
 import { format } from "date-fns";
+import { useMarqueeData } from "@/hooks/useMarqueeData";
 
 const AdminDashboard = () => {
   const { data: admissions } = useQuery({
@@ -46,6 +49,7 @@ const AdminDashboard = () => {
     },
   });
 
+  const { settings: marqueeSettings, highlights: marqueeHighlights, items: marqueeItems } = useMarqueeData();
   const totalAdmissions = admissions?.length || 0;
 
   const stats = [
@@ -57,6 +61,31 @@ const AdminDashboard = () => {
   return (
     <AdminLayout>
       <div className="space-y-6">
+        <Card className="border-primary/20 bg-gradient-to-r from-primary/5 via-background to-gold/5">
+          <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                <Megaphone className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="font-display font-semibold">Website Marquee Ticker</p>
+                  <span className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${marqueeSettings.enabled ? "bg-green-100 text-green-700" : "bg-muted text-muted-foreground"}`}>
+                    {marqueeSettings.enabled ? "Active" : "Paused"}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {marqueeItems.length} live item{marqueeItems.length === 1 ? "" : "s"} ({marqueeHighlights.filter(h => h.active).length} custom highlight{marqueeHighlights.filter(h => h.active).length === 1 ? "" : "s"}) • Theme: <span className="capitalize">{marqueeSettings.theme}</span>
+                </p>
+              </div>
+            </div>
+            <Link to="/admin/marquee">
+              <Button size="sm" className="gap-2">
+                Customize Marquee <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {stats.map(s => (
             <Card key={s.label}>

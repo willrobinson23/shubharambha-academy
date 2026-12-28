@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { Link, useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import {
-  LayoutDashboard, Calendar, GraduationCap, MessageSquare, Settings, LogOut, Menu, Star, ImagePlus, Users, Medal
+  LayoutDashboard, Calendar, GraduationCap, MessageSquare, Settings, LogOut, Menu, Star, ImagePlus, Users, Medal, Megaphone
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ const navItems = [
   { label: "Teams", path: "/admin/teams", icon: Users },
   { label: "Support Staff", path: "/admin/support-staff", icon: Users },
   { label: "Achievers", path: "/admin/achievers", icon: Medal },
+  { label: "Marquee", path: "/admin/marquee", icon: Megaphone },
   { label: "Popup Settings", path: "/admin/popup", icon: ImagePlus },
   { label: "Settings", path: "/admin/settings", icon: Settings },
 ];
@@ -45,16 +46,16 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
     <div className="min-h-screen flex bg-secondary/30">
       {/* Sidebar */}
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-40 w-64 bg-foreground text-background transform transition-transform lg:translate-x-0 lg:static",
+        "fixed inset-y-0 left-0 z-40 w-64 bg-foreground text-background flex flex-col transform transition-transform lg:translate-x-0 lg:static",
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
       )}>
-        <div className="p-6 border-b border-background/10">
+        <div className="p-6 border-b border-background/10 shrink-0">
           <Link to="/admin" className="flex items-center gap-2">
             <GraduationCap className="h-7 w-7 text-gold" />
             <span className="font-display text-lg font-bold">Admin Panel</span>
           </Link>
         </div>
-        <nav className="p-4 space-y-1">
+        <nav className="p-4 space-y-1 flex-1 overflow-y-auto">
           {navItems.map(item => (
             <Link
               key={item.path}
@@ -72,7 +73,7 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
             </Link>
           ))}
         </nav>
-        <div className="absolute bottom-0 left-0 right-0 p-4">
+        <div className="p-4 border-t border-background/10 shrink-0">
           <Button
             variant="ghost"
             onClick={signOut}

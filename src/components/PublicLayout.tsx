@@ -2,12 +2,22 @@ import { ReactNode } from "react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { StickyAdmissionCTA } from "./StickyAdmissionCTA";
+import { UpdateMarquee } from "./UpdateMarquee";
+import { useMarqueeData } from "@/hooks/useMarqueeData";
+import { cn } from "@/lib/utils";
 
-export const PublicLayout = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-screen flex flex-col">
-    <Navbar />
-    <main className="flex-1">{children}</main>
-    <Footer />
-    <StickyAdmissionCTA />
-  </div>
-);
+export const PublicLayout = ({ children }: { children: ReactNode }) => {
+  const { isVisible } = useMarqueeData();
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Navbar />
+      <UpdateMarquee />
+      <main className={cn("flex-1", isVisible && "[&>section:first-of-type]:!mt-0")}>
+        {children}
+      </main>
+      <Footer />
+      <StickyAdmissionCTA />
+    </div>
+  );
+};
