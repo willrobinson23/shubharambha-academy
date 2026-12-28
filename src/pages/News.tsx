@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/PublicLayout";
@@ -11,6 +12,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const News = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [focusedNewsId, setFocusedNewsId] = useState<string | null>(null);
+  const { hash } = useLocation();
   const { data: newsItems, isLoading } = useQuery({
     queryKey: ["news"],
     queryFn: async () => {
@@ -18,6 +21,29 @@ const News = () => {
       return data || [];
     },
   });
+
+  useEffect(() => {
+    if (!hash || !newsItems?.length) return;
+    const targetId = hash.replace(/^#/, "");
+    if (!targetId.startsWith("news-")) return;
+
+    const timer = window.setTimeout(() => {
+      const element = document.getElementById(targetId);
+      if (element) {
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        setFocusedNewsId(targetId);
+      }
+    }, 120);
+
+    const clearTimer = window.setTimeout(() => {
+      setFocusedNewsId((current) => (current === targetId ? null : current));
+    }, 3600);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [hash, newsItems]);
 
   return (
     <PublicLayout>
@@ -46,9 +72,17 @@ const News = () => {
             </div>
           ) : newsItems && newsItems.length > 0 ? (
             <div className="space-y-6">
-              {newsItems.map((newsItem, i) => (
+              {newsItems.map((newsItem, i) => {
+                const cardDomId = `news-${newsItem.id}`;
+                const isFocused = focusedNewsId === cardDomId;
+                return (
                 <ScrollReveal key={newsItem.id} delay={i * 0.08}>
-                  <Card className="overflow-hidden hover:shadow-lg transition-all duration-300">
+                  <Card
+                    id={cardDomId}
+                    className={`overflow-hidden hover:shadow-lg transition-all duration-500 scroll-mt-36 md:scroll-mt-40 ${
+                      isFocused ? "ring-2 ring-primary ring-offset-2 shadow-2xl bg-primary/[0.03]" : ""
+                    }`}
+                  >
                     <div className="md:flex h-full">
                       {newsItem.image_url ? (
                         <div 
@@ -72,7 +106,8 @@ const News = () => {
                     </div>
                   </Card>
                 </ScrollReveal>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-center text-muted-foreground py-12">No news available at the moment. Check back soon!</p>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/PublicLayout";
@@ -11,6 +12,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const Events = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [focusedEventId, setFocusedEventId] = useState<string | null>(null);
+  const { hash } = useLocation();
   const { data: events, isLoading } = useQuery({
     queryKey: ["events"],
     queryFn: async () => {
@@ -18,6 +21,29 @@ const Events = () => {
       return data || [];
     },
   });
+
+  useEffect(() => {
+    if (!hash || !events?.length) return;
+    const targetId = hash.replace(/^#/, "");
+    if (!targetId.startsWith("event-")) return;
+
+    const timer = window.setTimeout(() => {
+      const element = document.getElementById(targetId);
+      if (element) {
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        setFocusedEventId(targetId);
+      }
+    }, 120);
+
+    const clearTimer = window.setTimeout(() => {
+      setFocusedEventId((current) => (current === targetId ? null : current));
+    }, 3600);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [hash, events]);
 
   return (
     <PublicLayout>
@@ -46,9 +72,17 @@ const Events = () => {
             </div>
           ) : events && events.length > 0 ? (
             <div className="space-y-6">
-              {events.map((event, i) => (
+              {events.map((event, i) => {
+                const cardDomId = `event-${event.id}`;
+                const isFocused = focusedEventId === cardDomId;
+                return (
                 <ScrollReveal key={event.id} delay={i * 0.08}>
-                  <Card className="overflow-hidden hover:shadow-lg transition-all duration-300">
+                  <Card
+                    id={cardDomId}
+                    className={`overflow-hidden hover:shadow-lg transition-all duration-500 scroll-mt-36 md:scroll-mt-40 ${
+                      isFocused ? "ring-2 ring-primary ring-offset-2 shadow-2xl bg-primary/[0.03]" : ""
+                    }`}
+                  >
                     <div className="md:flex h-full">
                       {event.image_url ? (
                         <div
@@ -72,7 +106,8 @@ const Events = () => {
                     </div>
                   </Card>
                 </ScrollReveal>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-center text-muted-foreground py-12">No events scheduled at the moment. Check back soon!</p>

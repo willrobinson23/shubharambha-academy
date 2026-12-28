@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { PublicLayout } from "@/components/PublicLayout";
+import { ExploreVideosSection } from "@/components/ExploreVideosSection";
 import { SpotlightHighlights, type SpotlightItem } from "@/components/SpotlightHighlights";
 import {
   HIGHLIGHTED_ITEMS_KEY,
@@ -199,7 +200,7 @@ const Index = () => {
         type: "event",
         imageUrl: ev.image_url,
         date: ev.event_date,
-        link: "/events",
+        link: `/events#event-${ev.id}`,
         source: "event",
       }));
 
@@ -214,7 +215,7 @@ const Index = () => {
         type: "news",
         imageUrl: n.image_url,
         date: n.news_date,
-        link: "/news",
+        link: `/news#news-${n.id}`,
         source: "news",
       }));
 
@@ -419,35 +420,8 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Explore Us */}
-      <section className="py-12 sm:py-20 bg-zinc-950/5">
-        <div className="container mx-auto px-4">
-          <ScrollReveal>
-            <div className="text-center mb-12">
-              <h2 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold">Explore <span className="text-primary">Us</span></h2>
-              <p className="text-muted-foreground mt-3 max-w-xl mx-auto">
-                Take a glimpse into our vibrant campus life, academic excellence, and student activities.
-              </p>
-            </div>
-          </ScrollReveal>
-
-          <ScrollReveal delay={0.2}>
-            <div className="max-w-4xl mx-auto rounded-2xl overflow-hidden shadow-2xl border-4 border-white/50 relative bg-black aspect-video group">
-              <video
-                src="/video1.mp4"
-                controls
-                autoPlay
-                muted
-                loop
-                className="w-full h-full object-cover"
-                poster="/hero1.jpg"
-              >
-                Your browser does not support the video tag.
-              </video>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
+      {/* Explore Us (Dynamic Videos) */}
+      <ExploreVideosSection />
 
       {/* Featured Highlights Spotlight */}
       <SpotlightHighlights
