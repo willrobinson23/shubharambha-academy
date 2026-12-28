@@ -83,6 +83,9 @@ export function useGalleryAlbums() {
   const getAlbumByEventId = (eventId?: string | null) =>
     eventId ? albums.find((a) => a.eventId === eventId) : undefined;
 
+  const getAlbumByNewsId = (newsId?: string | null) =>
+    newsId ? albums.find((a) => a.newsId === newsId) : undefined;
+
   const deleteAlbumWithFiles = async (album: GalleryAlbum) => {
     const nextAlbums = albums.filter((a) => a.id !== album.id);
     await saveAlbumsMutation.mutateAsync(nextAlbums);
@@ -96,6 +99,7 @@ export function useGalleryAlbums() {
     isLoading,
     getAlbumById,
     getAlbumByEventId,
+    getAlbumByNewsId,
     saveAlbums: saveAlbumsMutation.mutateAsync,
     isSaving: saveAlbumsMutation.isPending,
     deleteAlbumWithFiles,

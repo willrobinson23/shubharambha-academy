@@ -8,7 +8,7 @@ describe("galleryAlbums helpers", () => {
     expect(parseGalleryAlbums("{}")).toEqual([]);
   });
 
-  it("parses valid albums and filters malformed photos", () => {
+  it("parses valid albums (including eventId and newsId) and filters malformed photos", () => {
     const parsed = parseGalleryAlbums(
       JSON.stringify([
         {
@@ -21,13 +21,22 @@ describe("galleryAlbums helpers", () => {
           ],
           createdAt: "2026-01-01",
         },
+        {
+          id: "a2",
+          title: "SEE Topper News",
+          newsId: "n1",
+          photos: [],
+          createdAt: "2026-01-02",
+        },
         { description: "missing id and title" },
       ])
     );
 
-    expect(parsed).toHaveLength(1);
+    expect(parsed).toHaveLength(2);
     expect(parsed[0].title).toBe("Blanket Donation Event");
+    expect(parsed[0].eventId).toBe("e1");
     expect(parsed[0].photos).toHaveLength(1);
+    expect(parsed[1].newsId).toBe("n1");
   });
 
   it("resolves cover priority: coverUrl -> first photo -> fallbackImage", () => {

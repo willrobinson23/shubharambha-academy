@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { GalleryLightbox, type LightboxPhoto } from "@/components/GalleryLightbox";
 import { useGalleryAlbums } from "@/hooks/useGalleryAlbums";
 import { getAlbumCover } from "@/lib/galleryAlbums";
-import { ArrowLeft, Calendar, FolderOpen, ImageIcon, Images } from "lucide-react";
+import { ArrowLeft, Calendar, FolderOpen, ImageIcon, Images, Newspaper } from "lucide-react";
 
 function formatSafeDate(dateStr?: string | null): string | null {
   if (!dateStr) return null;
@@ -27,8 +27,13 @@ const Gallery = () => {
   const [lightboxPhotos, setLightboxPhotos] = useState<LightboxPhoto[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const { albums, isLoading: albumsLoading, getAlbumById, getAlbumByEventId } =
-    useGalleryAlbums();
+  const {
+    albums,
+    isLoading: albumsLoading,
+    getAlbumById,
+    getAlbumByEventId,
+    getAlbumByNewsId,
+  } = useGalleryAlbums();
 
   const { data: images, isLoading: imagesLoading } = useQuery({
     queryKey: ["gallery"],
@@ -52,14 +57,28 @@ const Gallery = () => {
     },
   });
 
+  const { data: newsItems } = useQuery({
+    queryKey: ["news"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("news")
+        .select("id, title, image_url, news_date")
+        .order("news_date", { ascending: false });
+      if (error && error.code !== "42P01") throw error;
+      return data || [];
+    },
+  });
+
   const albumParam = searchParams.get("album");
   const eventParam = searchParams.get("event");
+  const newsParam = searchParams.get("news");
 
   const activeAlbum = useMemo(() => {
     if (albumParam) return getAlbumById(albumParam);
     if (eventParam) return getAlbumByEventId(eventParam);
+    if (newsParam) return getAlbumByNewsId(newsParam);
     return undefined;
-  }, [albumParam, eventParam, getAlbumById, getAlbumByEventId]);
+  }, [albumParam, eventParam, newsParam, getAlbumById, getAlbumByEventId, getAlbumByNewsId]);
 
   const visibleAlbums = useMemo(
     () => albums.filter((a) => a.photos.length > 0),
@@ -169,6 +188,13 @@ const Gallery = () => {
                     </Button>
                   </Link>
                 )}
+                {!activeAlbum.eventId && activeAlbum.newsId && (
+                  <Link to={`/news#news-${activeAlbum.newsId}`} className="shrink-0">
+                    <Button variant="outline" className="gap-2">
+                      <Newspaper className="h-4 w-4" /> View News Details
+                    </Button>
+                  </Link>
+                )}
               </div>
 
               {activeAlbum.photos.length === 0 ? (
@@ -211,10 +237,10 @@ const Gallery = () => {
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
                     <div>
                       <h2 className="text-2xl sm:text-3xl font-display font-bold">
-                        Event & Individual <span className="text-primary">Galleries</span>
+                        Event, News & Individual <span className="text-primary">Galleries</span>
                       </h2>
                       <p className="text-muted-foreground text-sm sm:text-base mt-1">
-                        Click any event or album below to browse all its photos.
+                        Click any event, news story, or album below to browse all its photos.
                       </p>
                     </div>
                   </div>
@@ -231,8 +257,16 @@ const Gallery = () => {
                         const linkedEvent = album.eventId
                           ? events?.find((e) => e.id === album.eventId)
                           : undefined;
-                        const cover = getAlbumCover(album, linkedEvent?.image_url);
-                        const dateText = formatSafeDate(album.date || linkedEvent?.event_date);
+                        const linkedNews = album.newsId
+                          ? newsItems?.find((n) => n.id === album.newsId)
+                          : undefined;
+                        const cover = getAlbumCover(
+                          album,
+                          linkedEvent?.image_url || linkedNews?.image_url
+                        );
+                        const dateText = formatSafeDate(
+                          album.date || linkedEvent?.event_date || linkedNews?.news_date
+                        );
 
                         return (
                           <ScrollReveal key={album.id} delay={Math.min(i, 6) * 0.06}>
@@ -293,7 +327,7 @@ const Gallery = () => {
                 {visibleAlbums.length > 0 && (
                   <div>
                     <h2 className="text-2xl sm:text-3xl font-display font-bold">
-                      Campus <span className="text-primary">Moments</span>
+                      School <span className="text-primary">Moments</span>
                     </h2>
                     <p className="text-muted-foreground text-sm sm:text-base mt-1">
                       Highlights from around Shubharambha Academy.

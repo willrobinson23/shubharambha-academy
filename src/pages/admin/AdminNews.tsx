@@ -10,10 +10,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Pencil, Trash2, Calendar, UploadCloud, X, Star } from "lucide-react";
+import { Plus, Pencil, Trash2, Calendar, UploadCloud, X, Star, Images } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useHighlights } from "@/hooks/useHighlights";
+import { useGalleryAlbums } from "@/hooks/useGalleryAlbums";
+import {
+  AlbumPhotoManagerDialog,
+  type AlbumManagerTarget,
+} from "@/components/admin/AlbumPhotoManagerDialog";
 import { cn } from "@/lib/utils";
 
 type NewsForm = { title: string; description: string; news_date: string; image_url: string };
@@ -23,6 +28,8 @@ const AdminNews = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { isNewsHighlighted, toggleHighlight, isUpdating } = useHighlights();
+  const { getAlbumByNewsId } = useGalleryAlbums();
+  const [galleryTarget, setGalleryTarget] = useState<AlbumManagerTarget | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<NewsForm>(emptyForm);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -209,9 +216,11 @@ const AdminNews = () => {
           <div className="space-y-3">
             {newsItems.map(newsItem => {
               const highlighted = isNewsHighlighted(newsItem.id);
+              const newsAlbum = getAlbumByNewsId(newsItem.id);
+              const photoCount = newsAlbum?.photos.length || 0;
               return (
               <Card key={newsItem.id} className={highlighted ? "border-amber-400/60 bg-amber-50/30 dark:bg-amber-950/10" : ""}>
-                <CardContent className="p-4 flex items-center justify-between gap-3">
+                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                       <Calendar className="h-5 w-5 text-primary" />
@@ -228,7 +237,17 @@ const AdminNews = () => {
                       <p className="text-sm text-muted-foreground">{format(new Date(newsItem.news_date), "MMM d, yyyy")}</p>
                     </div>
                   </div>
-                  <div className="flex gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      variant={photoCount > 0 ? "secondary" : "outline"}
+                      size="sm"
+                      className="gap-1.5 h-8 text-xs"
+                      onClick={() => setGalleryTarget({ kind: "news", news: newsItem })}
+                      title="Manage news gallery photos"
+                    >
+                      <Images className="h-3.5 w-3.5" />
+                      Gallery {photoCount > 0 ? `(${photoCount})` : ""}
+                    </Button>
                     <Button
                       variant={highlighted ? "secondary" : "ghost"}
                       size="icon"
@@ -263,6 +282,11 @@ const AdminNews = () => {
           </div>
         ) : <p className="text-muted-foreground">No news yet.</p>}
       </div>
+
+      <AlbumPhotoManagerDialog
+        target={galleryTarget}
+        onClose={() => setGalleryTarget(null)}
+      />
     </AdminLayout>
   );
 };

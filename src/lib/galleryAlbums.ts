@@ -10,6 +10,7 @@ export interface GalleryAlbum {
   title: string;
   description?: string;
   eventId?: string;
+  newsId?: string;
   coverUrl?: string;
   date?: string;
   photos: GalleryAlbumPhoto[];

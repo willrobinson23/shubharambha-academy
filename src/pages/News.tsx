@@ -1,19 +1,25 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/PublicLayout";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Calendar } from "lucide-react";
+import { GalleryLightbox, type LightboxPhoto } from "@/components/GalleryLightbox";
+import { useGalleryAlbums } from "@/hooks/useGalleryAlbums";
+import { ArrowRight, Calendar, Images } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const News = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [albumLightboxPhotos, setAlbumLightboxPhotos] = useState<LightboxPhoto[]>([]);
+  const [albumLightboxIndex, setAlbumLightboxIndex] = useState<number | null>(null);
   const [focusedNewsId, setFocusedNewsId] = useState<string | null>(null);
   const { hash } = useLocation();
+  const { getAlbumByNewsId } = useGalleryAlbums();
   const { data: newsItems, isLoading } = useQuery({
     queryKey: ["news"],
     queryFn: async () => {
@@ -75,6 +81,8 @@ const News = () => {
               {newsItems.map((newsItem, i) => {
                 const cardDomId = `news-${newsItem.id}`;
                 const isFocused = focusedNewsId === cardDomId;
+                const newsAlbum = getAlbumByNewsId(newsItem.id);
+                const albumPhotos = newsAlbum?.photos || [];
                 return (
                 <ScrollReveal key={newsItem.id} delay={i * 0.08}>
                   <Card
@@ -96,12 +104,61 @@ const News = () => {
                           <Calendar className="h-12 w-12 text-primary/50" />
                         </div>
                       )}
-                      <CardContent className="p-6 flex-1">
-                        <span className="text-xs font-semibold text-gold uppercase tracking-wider">
-                          {format(new Date(newsItem.news_date), "MMMM d, yyyy")}
-                        </span>
-                        <h3 className="text-xl font-display font-semibold mt-1">{newsItem.title}</h3>
-                        <p className="text-muted-foreground mt-2">{newsItem.description}</p>
+                      <CardContent className="p-6 flex-1 flex flex-col justify-between gap-4">
+                        <div>
+                          <span className="text-xs font-semibold text-gold uppercase tracking-wider">
+                            {format(new Date(newsItem.news_date), "MMMM d, yyyy")}
+                          </span>
+                          <h3 className="text-xl font-display font-semibold mt-1">{newsItem.title}</h3>
+                          <p className="text-muted-foreground mt-2">{newsItem.description}</p>
+                        </div>
+
+                        {albumPhotos.length > 0 && (
+                          <div className="pt-3 border-t space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                                <Images className="h-3.5 w-3.5 text-primary" /> News Gallery ({albumPhotos.length} photo{albumPhotos.length === 1 ? "" : "s"})
+                              </span>
+                              <Link to={`/gallery?news=${newsItem.id}`}>
+                                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                                  Open Full Gallery <ArrowRight className="h-3.5 w-3.5" />
+                                </Button>
+                              </Link>
+                            </div>
+                            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                              {albumPhotos.slice(0, 5).map((photo, pIdx) => (
+                                <button
+                                  key={photo.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setAlbumLightboxPhotos(
+                                      albumPhotos.map((p) => ({
+                                        imageUrl: p.imageUrl,
+                                        caption: p.caption || newsItem.title,
+                                      }))
+                                    );
+                                    setAlbumLightboxIndex(pIdx);
+                                  }}
+                                  className="h-14 w-14 rounded-lg overflow-hidden border shrink-0 hover:ring-2 hover:ring-primary transition-all"
+                                >
+                                  <img
+                                    src={photo.imageUrl}
+                                    alt={photo.caption || newsItem.title}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              ))}
+                              {albumPhotos.length > 5 && (
+                                <Link
+                                  to={`/gallery?news=${newsItem.id}`}
+                                  className="h-14 px-3 rounded-lg border bg-muted/60 hover:bg-muted flex items-center justify-center text-xs font-semibold text-primary shrink-0"
+                                >
+                                  +{albumPhotos.length - 5} more
+                                </Link>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </CardContent>
                     </div>
                   </Card>
@@ -114,6 +171,13 @@ const News = () => {
           )}
         </div>
       </section>
+
+      <GalleryLightbox
+        photos={albumLightboxPhotos}
+        activeIndex={albumLightboxIndex}
+        onClose={() => setAlbumLightboxIndex(null)}
+        onChangeIndex={setAlbumLightboxIndex}
+      />
 
       <Dialog open={!!selectedImage} onOpenChange={(open) => !open && setSelectedImage(null)}>
         <DialogContent 

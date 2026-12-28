@@ -26,6 +26,16 @@ export type AlbumManagerTarget =
         event_date: string;
         image_url?: string | null;
       };
+    }
+  | {
+      kind: "news";
+      news: {
+        id: string;
+        title: string;
+        description?: string | null;
+        news_date: string;
+        image_url?: string | null;
+      };
     };
 
 interface AlbumPhotoManagerDialogProps {
@@ -38,7 +48,7 @@ export const AlbumPhotoManagerDialog = ({
   onClose,
 }: AlbumPhotoManagerDialogProps) => {
   const { toast } = useToast();
-  const { albums, getAlbumById, getAlbumByEventId, saveAlbums, isSaving } =
+  const { albums, getAlbumById, getAlbumByEventId, getAlbumByNewsId, saveAlbums, isSaving } =
     useGalleryAlbums();
 
   const [files, setFiles] = useState<File[]>([]);
@@ -50,11 +60,18 @@ export const AlbumPhotoManagerDialog = ({
   const activeAlbum: GalleryAlbum | undefined = target
     ? target.kind === "album"
       ? getAlbumById(target.albumId)
-      : getAlbumByEventId(target.event.id)
+      : target.kind === "event"
+      ? getAlbumByEventId(target.event.id)
+      : getAlbumByNewsId(target.news.id)
     : undefined;
 
   const displayTitle =
-    activeAlbum?.title || (target?.kind === "event" ? target.event.title : "Album");
+    activeAlbum?.title ||
+    (target?.kind === "event"
+      ? target.event.title
+      : target?.kind === "news"
+      ? target.news.title
+      : "Album");
   const photos = activeAlbum?.photos || [];
 
   const ensureAndSavePhotos = async (newPhotos: GalleryAlbumPhoto[]) => {
@@ -79,6 +96,18 @@ export const AlbumPhotoManagerDialog = ({
         eventId: target.event.id,
         coverUrl: newPhotos[0]?.imageUrl || target.event.image_url || undefined,
         date: target.event.event_date,
+        photos: newPhotos,
+        createdAt: new Date().toISOString(),
+      };
+      await saveAlbums([newAlbum, ...albums]);
+    } else if (target.kind === "news") {
+      const newAlbum: GalleryAlbum = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `album-${Date.now()}`,
+        title: target.news.title,
+        description: target.news.description || undefined,
+        newsId: target.news.id,
+        coverUrl: newPhotos[0]?.imageUrl || target.news.image_url || undefined,
+        date: target.news.news_date,
         photos: newPhotos,
         createdAt: new Date().toISOString(),
       };

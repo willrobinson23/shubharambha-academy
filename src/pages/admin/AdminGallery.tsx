@@ -28,6 +28,7 @@ import {
   FolderPlus,
   Images,
   Calendar,
+  Newspaper,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -61,14 +62,14 @@ type AlbumForm = {
   title: string;
   description: string;
   date: string;
-  eventId: string;
+  linkRef: string;
 };
 
 const EMPTY_ALBUM_FORM: AlbumForm = {
   title: "",
   description: "",
   date: "",
-  eventId: "none",
+  linkRef: "none",
 };
 
 const AdminGallery = () => {
@@ -99,6 +100,18 @@ const AdminGallery = () => {
         .from("events")
         .select("*")
         .order("event_date", { ascending: false });
+      return data || [];
+    },
+  });
+
+  const { data: newsItems } = useQuery({
+    queryKey: ["admin-news"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("news")
+        .select("*")
+        .order("news_date", { ascending: false });
+      if (error && error.code !== "42P01") throw error;
       return data || [];
     },
   });
@@ -238,28 +251,46 @@ const AdminGallery = () => {
 
   const handleOpenEditAlbum = (album: GalleryAlbum) => {
     setEditAlbumId(album.id);
+    const linkRef = album.eventId
+      ? `event:${album.eventId}`
+      : album.newsId
+      ? `news:${album.newsId}`
+      : "none";
     setAlbumForm({
       title: album.title,
       description: album.description || "",
       date: album.date || "",
-      eventId: album.eventId || "none",
+      linkRef,
     });
     setAlbumDialogOpen(true);
   };
 
-  const handleSelectLinkedEvent = (eventId: string) => {
-    if (eventId === "none") {
-      setAlbumForm((prev) => ({ ...prev, eventId: "none" }));
+  const handleSelectLinkedItem = (linkRef: string) => {
+    if (linkRef === "none") {
+      setAlbumForm((prev) => ({ ...prev, linkRef: "none" }));
       return;
     }
-    const ev = events?.find((e) => e.id === eventId);
-    setAlbumForm((prev) => ({
-      ...prev,
-      eventId,
-      title: prev.title.trim() ? prev.title : ev?.title || "",
-      description: prev.description.trim() ? prev.description : ev?.description || "",
-      date: prev.date || ev?.event_date || "",
-    }));
+    if (linkRef.startsWith("event:")) {
+      const id = linkRef.slice("event:".length);
+      const ev = events?.find((e) => e.id === id);
+      setAlbumForm((prev) => ({
+        ...prev,
+        linkRef,
+        title: prev.title.trim() ? prev.title : ev?.title || "",
+        description: prev.description.trim() ? prev.description : ev?.description || "",
+        date: prev.date || ev?.event_date || "",
+      }));
+    } else if (linkRef.startsWith("news:")) {
+      const id = linkRef.slice("news:".length);
+      const item = newsItems?.find((n) => n.id === id);
+      setAlbumForm((prev) => ({
+        ...prev,
+        linkRef,
+        title: prev.title.trim() ? prev.title : item?.title || "",
+        description: prev.description.trim() ? prev.description : item?.description || "",
+        date: prev.date || item?.news_date || "",
+      }));
+    }
   };
 
   const handleSaveAlbum = async (e: React.FormEvent) => {
@@ -270,7 +301,12 @@ const AdminGallery = () => {
       return;
     }
 
-    const linkedEventId = albumForm.eventId !== "none" ? albumForm.eventId : undefined;
+    const linkedEventId = albumForm.linkRef.startsWith("event:")
+      ? albumForm.linkRef.slice("event:".length)
+      : undefined;
+    const linkedNewsId = albumForm.linkRef.startsWith("news:")
+      ? albumForm.linkRef.slice("news:".length)
+      : undefined;
 
     if (editAlbumId) {
       const updated = albums.map((a) =>
@@ -281,6 +317,7 @@ const AdminGallery = () => {
               description: albumForm.description.trim() || undefined,
               date: albumForm.date || undefined,
               eventId: linkedEventId,
+              newsId: linkedNewsId,
             }
           : a
       );
@@ -295,6 +332,7 @@ const AdminGallery = () => {
         description: albumForm.description.trim() || undefined,
         date: albumForm.date || undefined,
         eventId: linkedEventId,
+        newsId: linkedNewsId,
         photos: [],
         createdAt: new Date().toISOString(),
       };
@@ -351,19 +389,24 @@ const AdminGallery = () => {
                   </DialogHeader>
                   <form onSubmit={handleSaveAlbum} className="space-y-4 pt-2">
                     <div className="space-y-1.5">
-                      <Label>Link to Existing Event (optional)</Label>
+                      <Label>Link to Event or News (optional)</Label>
                       <Select
-                        value={albumForm.eventId}
-                        onValueChange={handleSelectLinkedEvent}
+                        value={albumForm.linkRef}
+                        onValueChange={handleSelectLinkedItem}
                       >
                         <SelectTrigger>
-                          <SelectValue placeholder="Standalone gallery (no event link)" />
+                          <SelectValue placeholder="Standalone gallery (no link)" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="none">Standalone Gallery (No Event)</SelectItem>
+                          <SelectItem value="none">Standalone Gallery (No Link)</SelectItem>
                           {(events || []).map((ev) => (
-                            <SelectItem key={ev.id} value={ev.id}>
-                              {ev.title} ({ev.event_date})
+                            <SelectItem key={`ev-${ev.id}`} value={`event:${ev.id}`}>
+                              Event: {ev.title} ({ev.event_date})
+                            </SelectItem>
+                          ))}
+                          {(newsItems || []).map((n) => (
+                            <SelectItem key={`nw-${n.id}`} value={`news:${n.id}`}>
+                              News: {n.title} ({n.news_date})
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -438,7 +481,13 @@ const AdminGallery = () => {
                   const linkedEvent = album.eventId
                     ? events?.find((e) => e.id === album.eventId)
                     : undefined;
-                  const cover = getAlbumCover(album, linkedEvent?.image_url);
+                  const linkedNews = album.newsId
+                    ? newsItems?.find((n) => n.id === album.newsId)
+                    : undefined;
+                  const cover = getAlbumCover(
+                    album,
+                    linkedEvent?.image_url || linkedNews?.image_url
+                  );
 
                   return (
                     <Card key={album.id} className="overflow-hidden flex flex-col">
@@ -467,6 +516,14 @@ const AdminGallery = () => {
                             className="absolute top-2.5 left-2.5 gap-1 text-[10px]"
                           >
                             <Calendar className="h-3 w-3" /> Linked Event
+                          </Badge>
+                        )}
+                        {!linkedEvent && linkedNews && (
+                          <Badge
+                            variant="secondary"
+                            className="absolute top-2.5 left-2.5 gap-1 text-[10px]"
+                          >
+                            <Newspaper className="h-3 w-3" /> Linked News
                           </Badge>
                         )}
                       </div>
