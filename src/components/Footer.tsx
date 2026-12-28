@@ -93,9 +93,9 @@ export const Footer = () => {
           <button
             id="download-app-btn"
             onClick={handleDownload}
-            className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-primary to-orange-500 text-white font-semibold text-base shadow-lg shadow-primary/30 hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+            className="group w-full flex items-center justify-center gap-2.5 py-3 px-6 rounded-xl bg-background/10 hover:bg-background/15 text-background border border-background/20 hover:border-gold/60 font-medium text-sm shadow-sm backdrop-blur-sm transition-all duration-200 active:scale-[0.99]"
           >
-            <Download className="h-5 w-5" />
+            <Download className="h-4 w-4 text-gold transition-transform duration-200 group-hover:translate-y-0.5" />
             Download School App
           </button>
         </div>
@@ -105,9 +105,9 @@ export const Footer = () => {
           <button
             id="download-software-btn"
             onClick={handleSoftwareDownload}
-            className="w-full max-w-md flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-gradient-to-r from-primary to-orange-500 text-white font-semibold text-base shadow-lg shadow-primary/30 hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+            className="group w-full max-w-md flex items-center justify-center gap-2.5 py-3 px-6 rounded-xl bg-background/10 hover:bg-background/15 text-background border border-background/20 hover:border-gold/60 font-medium text-sm shadow-sm backdrop-blur-sm transition-all duration-200 active:scale-[0.99]"
           >
-            <Download className="h-5 w-5" />
+            <Download className="h-4 w-4 text-gold transition-transform duration-200 group-hover:translate-y-0.5" />
             Download School Software
           </button>
         </div>
