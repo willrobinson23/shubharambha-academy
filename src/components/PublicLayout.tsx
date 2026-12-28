@@ -13,7 +13,12 @@ export const PublicLayout = ({ children }: { children: ReactNode }) => {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <UpdateMarquee />
-      <main className={cn("flex-1", isVisible && "[&>section:first-of-type]:!mt-0")}>
+      <main
+        className={cn(
+          "flex-1",
+          isVisible && "pt-[7.75rem] md:pt-[8.75rem] [&>section:first-of-type]:!mt-0"
+        )}
+      >
         {children}
       </main>
       <Footer />

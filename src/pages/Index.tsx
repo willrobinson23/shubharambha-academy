@@ -4,6 +4,7 @@ import { ReviewForm } from "@/components/ReviewForm";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { PublicLayout } from "@/components/PublicLayout";
 import {
@@ -77,6 +78,7 @@ const heroImages = [
 const Index = () => {
   const [currentBg, setCurrentBg] = useState(0);
   const [showPopup, setShowPopup] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -381,8 +383,11 @@ const Index = () => {
                 <ScrollReveal key={event.id} delay={i * 0.1}>
                   <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full flex flex-col">
                     {event.image_url ? (
-                      <div className="h-48 overflow-hidden shrink-0">
-                        <img src={event.image_url} alt={event.title} className="w-full h-full object-cover" />
+                      <div
+                        className="h-48 overflow-hidden shrink-0 cursor-pointer"
+                        onClick={() => setSelectedImage(event.image_url)}
+                      >
+                        <img src={event.image_url} alt={event.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
                       </div>
                     ) : (
                       <div className="h-48 bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center shrink-0">
@@ -427,8 +432,11 @@ const Index = () => {
                 <ScrollReveal key={item.id} delay={i * 0.1}>
                   <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 h-full flex flex-col border-border/50">
                     {item.image_url ? (
-                      <div className="h-48 overflow-hidden shrink-0">
-                        <img src={item.image_url} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <div
+                        className="h-48 overflow-hidden shrink-0 cursor-pointer"
+                        onClick={() => setSelectedImage(item.image_url)}
+                      >
+                        <img src={item.image_url} alt={item.title} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" />
                       </div>
                     ) : (
                       <div className="h-48 bg-gradient-to-br from-primary/10 to-transparent flex items-center justify-center shrink-0">
@@ -590,6 +598,17 @@ const Index = () => {
           </ScrollReveal>
         </div>
       </section>
+
+      <Dialog open={!!selectedImage} onOpenChange={(open) => !open && setSelectedImage(null)}>
+        <DialogContent
+          className="max-w-4xl w-[90vw] p-0 overflow-hidden bg-transparent border-none shadow-none"
+          closeClassName="right-4 top-4 bg-yellow-500 opacity-100 hover:opacity-90 hover:bg-yellow-400 text-black border-2 border-white rounded-full h-10 w-10 flex items-center justify-center shadow-lg"
+        >
+          {selectedImage && (
+            <img src={selectedImage} alt="Preview" className="w-full h-auto max-h-[85vh] object-contain rounded-md" />
+          )}
+        </DialogContent>
+      </Dialog>
     </PublicLayout>
   );
 };
