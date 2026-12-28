@@ -11,9 +11,7 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
-import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import {
   HOME_VIDEOS_LIST_KEY,
   HOME_VIDEOS_SETTINGS_KEY,
@@ -267,51 +265,6 @@ export const ExploreVideosSection = () => {
                   </>
                 )}
               </Carousel>
-
-              {activeVideos.length > 1 && (
-                <div className="mt-6 max-w-4xl mx-auto">
-                  {/* Visible Range Slider + Arrow Bar */}
-                  <div className="flex items-center gap-3 px-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full shrink-0"
-                      onClick={() => carouselApi?.scrollPrev()}
-                      aria-label="Previous video"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-
-                    <div className="flex-1">
-                      <Slider
-                        value={[currentSlide]}
-                        min={0}
-                        max={activeVideos.length - 1}
-                        step={1}
-                        aria-label="Slide through videos"
-                        className="[&>span:first-child]:bg-zinc-300 dark:[&>span:first-child]:bg-zinc-700"
-                        onValueChange={(vals) => {
-                          if (typeof vals[0] === "number") {
-                            carouselApi?.scrollTo(vals[0]);
-                          }
-                        }}
-                      />
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-8 w-8 rounded-full shrink-0"
-                      onClick={() => carouselApi?.scrollNext()}
-                      aria-label="Next video"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              )}
             </div>
           </ScrollReveal>
         )}

@@ -1,19 +1,25 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/PublicLayout";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Calendar } from "lucide-react";
+import { GalleryLightbox, type LightboxPhoto } from "@/components/GalleryLightbox";
+import { useGalleryAlbums } from "@/hooks/useGalleryAlbums";
+import { ArrowRight, Calendar, Images } from "lucide-react";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const Events = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [albumLightboxPhotos, setAlbumLightboxPhotos] = useState<LightboxPhoto[]>([]);
+  const [albumLightboxIndex, setAlbumLightboxIndex] = useState<number | null>(null);
   const [focusedEventId, setFocusedEventId] = useState<string | null>(null);
   const { hash } = useLocation();
+  const { getAlbumByEventId } = useGalleryAlbums();
   const { data: events, isLoading } = useQuery({
     queryKey: ["events"],
     queryFn: async () => {
@@ -75,6 +81,8 @@ const Events = () => {
               {events.map((event, i) => {
                 const cardDomId = `event-${event.id}`;
                 const isFocused = focusedEventId === cardDomId;
+                const eventAlbum = getAlbumByEventId(event.id);
+                const albumPhotos = eventAlbum?.photos || [];
                 return (
                 <ScrollReveal key={event.id} delay={i * 0.08}>
                   <Card
@@ -96,12 +104,61 @@ const Events = () => {
                           <Calendar className="h-12 w-12 text-primary/50" />
                         </div>
                       )}
-                      <CardContent className="p-6 flex-1">
-                        <span className="text-xs font-semibold text-gold uppercase tracking-wider">
-                          {format(new Date(event.event_date), "MMMM d, yyyy")}
-                        </span>
-                        <h3 className="text-xl font-display font-semibold mt-1">{event.title}</h3>
-                        <p className="text-muted-foreground mt-2">{event.description}</p>
+                      <CardContent className="p-6 flex-1 flex flex-col justify-between gap-4">
+                        <div>
+                          <span className="text-xs font-semibold text-gold uppercase tracking-wider">
+                            {format(new Date(event.event_date), "MMMM d, yyyy")}
+                          </span>
+                          <h3 className="text-xl font-display font-semibold mt-1">{event.title}</h3>
+                          <p className="text-muted-foreground mt-2">{event.description}</p>
+                        </div>
+
+                        {albumPhotos.length > 0 && (
+                          <div className="pt-3 border-t space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                                <Images className="h-3.5 w-3.5 text-primary" /> Event Gallery ({albumPhotos.length} photo{albumPhotos.length === 1 ? "" : "s"})
+                              </span>
+                              <Link to={`/gallery?event=${event.id}`}>
+                                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                                  Open Full Gallery <ArrowRight className="h-3.5 w-3.5" />
+                                </Button>
+                              </Link>
+                            </div>
+                            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                              {albumPhotos.slice(0, 5).map((photo, pIdx) => (
+                                <button
+                                  key={photo.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setAlbumLightboxPhotos(
+                                      albumPhotos.map((p) => ({
+                                        imageUrl: p.imageUrl,
+                                        caption: p.caption || event.title,
+                                      }))
+                                    );
+                                    setAlbumLightboxIndex(pIdx);
+                                  }}
+                                  className="h-14 w-14 rounded-lg overflow-hidden border shrink-0 hover:ring-2 hover:ring-primary transition-all"
+                                >
+                                  <img
+                                    src={photo.imageUrl}
+                                    alt={photo.caption || event.title}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              ))}
+                              {albumPhotos.length > 5 && (
+                                <Link
+                                  to={`/gallery?event=${event.id}`}
+                                  className="h-14 px-3 rounded-lg border bg-muted/60 hover:bg-muted flex items-center justify-center text-xs font-semibold text-primary shrink-0"
+                                >
+                                  +{albumPhotos.length - 5} more
+                                </Link>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </CardContent>
                     </div>
                   </Card>
@@ -114,6 +171,13 @@ const Events = () => {
           )}
         </div>
       </section>
+
+      <GalleryLightbox
+        photos={albumLightboxPhotos}
+        activeIndex={albumLightboxIndex}
+        onClose={() => setAlbumLightboxIndex(null)}
+        onChangeIndex={setAlbumLightboxIndex}
+      />
 
       <Dialog open={!!selectedImage} onOpenChange={(open) => !open && setSelectedImage(null)}>
         <DialogContent
