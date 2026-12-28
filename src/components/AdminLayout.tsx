@@ -91,8 +91,17 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
       )}
 
       {/* Main */}
-      <div className="flex-1 flex flex-col min-h-screen">
-        <header className="h-14 border-b bg-background flex items-center px-4 gap-4 sticky top-0 z-20">
+      <div className="flex-1 flex flex-col min-h-screen relative isolate">
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 lg:left-64 -z-20 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: "url('/hero6.png')" }}
+        />
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 lg:left-64 -z-10 bg-background/85 backdrop-blur-[2px]"
+        />
+        <header className="h-14 border-b bg-background/90 backdrop-blur-md flex items-center px-4 gap-4 sticky top-0 z-20">
           <button className="lg:hidden p-2" onClick={() => setSidebarOpen(true)}>
             <Menu className="h-5 w-5" />
           </button>
@@ -100,7 +109,7 @@ export const AdminLayout = ({ children }: { children: ReactNode }) => {
             {navItems.find(n => n.path === location.pathname)?.label || "Admin"}
           </h1>
         </header>
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="flex-1 p-4 md:p-6 relative z-10">{children}</main>
       </div>
     </div>
   );

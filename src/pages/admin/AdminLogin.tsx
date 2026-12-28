@@ -46,8 +46,14 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 px-4">
-      <Card className="w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden px-4 bg-zinc-900">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/hero6.png')" }}
+      />
+      <div aria-hidden="true" className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" />
+      <Card className="w-full max-w-md relative z-10 bg-background/95 backdrop-blur-md shadow-2xl border-white/20">
         <CardContent className="p-8">
           <div className="text-center mb-8">
             <div className="h-16 w-16 mx-auto rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
