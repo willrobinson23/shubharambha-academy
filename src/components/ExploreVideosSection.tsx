@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/carousel";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { ChevronLeft, ChevronRight, Film, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import {
   HOME_VIDEOS_LIST_KEY,
   HOME_VIDEOS_SETTINGS_KEY,
@@ -37,16 +37,22 @@ function VideoPlayerFrame({
   const embed = getVideoEmbedInfo(video.videoUrl);
 
   useEffect(() => {
-    if (!isActive && videoRef.current && !videoRef.current.paused) {
-      videoRef.current.pause();
+    const el = videoRef.current;
+    if (!el) return;
+    if (isActive && autoplay) {
+      el.muted = true;
+      el.play().catch(() => {});
+    } else if (!isActive && !el.paused) {
+      el.pause();
     }
-  }, [isActive]);
+  }, [isActive, autoplay]);
 
   if (embed.kind === "youtube") {
+    const src = isActive && autoplay ? `${embed.src}&autoplay=1&mute=1` : embed.src;
     return (
       <iframe
-        key={video.id}
-        src={embed.src}
+        key={`${video.id}-${isActive ? "active" : "idle"}`}
+        src={src}
         title={video.title}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
@@ -212,7 +218,7 @@ export const ExploreVideosSection = () => {
                           >
                             <VideoPlayerFrame
                               video={video}
-                              autoplay={idx === 0 && settings.autoplayFeatured}
+                              autoplay={settings.autoplayFeatured}
                               isActive={isActive}
                             />
                             {activeVideos.length > 1 && !isActive && (
@@ -263,7 +269,7 @@ export const ExploreVideosSection = () => {
               </Carousel>
 
               {activeVideos.length > 1 && (
-                <div className="mt-6 space-y-5 max-w-4xl mx-auto">
+                <div className="mt-6 max-w-4xl mx-auto">
                   {/* Visible Range Slider + Arrow Bar */}
                   <div className="flex items-center gap-3 px-2">
                     <Button
@@ -284,6 +290,7 @@ export const ExploreVideosSection = () => {
                         max={activeVideos.length - 1}
                         step={1}
                         aria-label="Slide through videos"
+                        className="[&>span:first-child]:bg-zinc-300 dark:[&>span:first-child]:bg-zinc-700"
                         onValueChange={(vals) => {
                           if (typeof vals[0] === "number") {
                             carouselApi?.scrollTo(vals[0]);
@@ -302,57 +309,6 @@ export const ExploreVideosSection = () => {
                     >
                       <ChevronRight className="h-4 w-4" />
                     </Button>
-                  </div>
-
-                  {/* Visible Thumbnail Slider Strip */}
-                  <div className="flex items-stretch gap-3 overflow-x-auto pb-2 px-1">
-                    {activeVideos.map((video, idx) => {
-                      const isSelected = idx === currentSlide;
-                      const embed = getVideoEmbedInfo(video.videoUrl);
-                      const thumb = video.posterUrl || embed.autoPoster;
-
-                      return (
-                        <button
-                          key={video.id}
-                          type="button"
-                          onClick={() => carouselApi?.scrollTo(idx)}
-                          className={cn(
-                            "group shrink-0 w-44 sm:w-52 text-left rounded-xl border p-2 transition-all duration-200 flex items-center gap-2.5 bg-background",
-                            isSelected
-                              ? "border-primary ring-2 ring-primary/25 shadow-md"
-                              : "border-border/70 hover:border-primary/40 opacity-80 hover:opacity-100"
-                          )}
-                        >
-                          <div className="relative h-12 w-16 rounded-lg overflow-hidden bg-zinc-900 shrink-0 flex items-center justify-center">
-                            {thumb ? (
-                              <img
-                                src={thumb}
-                                alt={video.title}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                              />
-                            ) : (
-                              <Film className="h-4 w-4 text-white/60" />
-                            )}
-                            <span
-                              className={cn(
-                                "absolute inset-0 flex items-center justify-center bg-black/30",
-                                isSelected && "bg-primary/25"
-                              )}
-                            >
-                              <Play className="h-3.5 w-3.5 text-white fill-white" />
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">
-                              {isSelected ? "Active" : `Video ${idx + 1}`}
-                            </span>
-                            <p className="text-xs font-medium truncate text-foreground">
-                              {video.title}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
                   </div>
                 </div>
               )}
