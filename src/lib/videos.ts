@@ -26,7 +26,7 @@ export const DEFAULT_HOME_VIDEOS_SETTINGS: HomeVideosSettings = {
   enabled: true,
   title: "Explore Us",
   subtitle:
-    "Take a glimpse into our vibrant campus life, academic excellence, and student activities.",
+    "Take a glimpse into our vibrant school life, academic excellence, and student activities.",
   layout: "carousel",
   autoplayFeatured: true,
 };
@@ -34,8 +34,8 @@ export const DEFAULT_HOME_VIDEOS_SETTINGS: HomeVideosSettings = {
 export const DEFAULT_HOME_VIDEOS: HomeVideoItem[] = [
   {
     id: "default-campus-video",
-    title: "Campus Life & Activities",
-    description: "Discover our classrooms, student activities, and vibrant campus environment.",
+    title: "School Life & Activities",
+    description: "Discover our classrooms, student activities, and vibrant school environment.",
     videoUrl: "/video1.mp4",
     posterUrl: "/hero1.jpg",
     active: true,

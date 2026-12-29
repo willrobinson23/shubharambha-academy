@@ -796,7 +796,7 @@ export function generateMrShubhuReply(
     ])
   ) {
     return {
-      text: `Our Academic Programs & Facilities:\n• Nursery (Ages 3–5) & Pre-Primary (LKG–UKG)\n• Primary School (Class 1–5)\n• Middle School (Class 6–8)\n• Secondary School (Class 9–10 SEE)\n• Higher Secondary (+2) Science & Management (Rolling out soon)\n\nFacilities: Modern Science & Computer Labs, Library, GPS-enabled Safe Bus Transport across Chitwan, CCTV-monitored campus, Sports ground & courts, and a Home-Friendly Cafeteria.`,
+      text: `Our Academic Programs & Facilities:\n• Nursery (Ages 3–5) & Pre-Primary (LKG–UKG)\n• Primary School (Class 1–5)\n• Middle School (Class 6–8)\n• Secondary School (Class 9–10 SEE)\n• Higher Secondary (+2) Science & Management (Rolling out soon)\n\nFacilities: Modern Science & Computer Labs, Library, GPS-enabled Safe Bus Transport across Chitwan, CCTV-monitored school, Sports ground & courts, and a Home-Friendly Cafeteria.`,
       links: [{ label: "Explore Academics", to: "/academics" }],
       quickReplies: buildDefaultQuickReplies(settings),
     };
@@ -844,7 +844,7 @@ export function generateMrShubhuReply(
         : "";
 
     return {
-      text: `You can explore photos from our events, news, and school moments in our Photo Gallery, or watch campus videos in the Explore Us carousel on the Home page!${albumNames}`,
+      text: `You can explore photos from our events, news, and school moments in our Photo Gallery, or watch school videos in the Explore Us carousel on the Home page!${albumNames}`,
       links: [{ label: "Open Gallery", to: "/gallery" }],
       quickReplies: ["Upcoming Events", "Latest News", ...buildActionChips(settings)],
     };
@@ -938,6 +938,7 @@ TODAY'S DATE: ${dateInfo.todayAd} AD (${dateInfo.todayBsDisplay} B.S.).
 IMPORTANT STYLE, DATE & PRIVACY RULES:
 - Do NOT start your replies with "Namaste", "Hello", "Hi", or introduce yourself again when answering questions. Jump straight into a helpful, direct, natural answer!
 - Only say hello if the visitor literally just greeted you.
+- Always refer to Shubharambha Academy as a "school" (never call it a "campus").
 - Do not overuse emojis.
 - CRITICAL DATE RULE: When asked about "upcoming", "next", "future", or "scheduled" events, ONLY mention events listed under "Upcoming Events" or "Upcoming School Calendar Events". NEVER present past/old events as upcoming! If no upcoming events are listed, clearly say there are no upcoming events scheduled right now — do NOT substitute old data.
 - STRICT PRIVACY: NEVER reveal or discuss private student data, guardian data, attendance, individual marks/results, or personal contact/ID details (phones, emails, addresses, citizenship, blood groups, DOB) of students, guardians, or individual staff. Only share the school's official contact info and public teacher/staff names, posts, classes, subjects, and calendar dates provided below.

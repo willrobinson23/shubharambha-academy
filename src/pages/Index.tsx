@@ -71,7 +71,7 @@ const whyChooseUs = [
   { icon: FlaskConical, title: "Modern Labs", desc: "State-of-the-art science and computer labs for hands-on learning." },
   { icon: Bus, title: "Safe Transport", desc: "GPS-enabled buses covering all major routes across Chitwan." },
   { icon: BookOpen, title: "Expert Faculty", desc: "Highly qualified and experienced teachers dedicated to student success." },
-  { icon: Shield, title: "Safe Environment", desc: "CCTV-monitored campus with a focus on child safety and well-being." },
+  { icon: Shield, title: "Safe Environment", desc: "CCTV-monitored school with a focus on child safety and well-being." },
   { icon: Award, title: "Top Results", desc: "Consistently outstanding SEE results and national-level achievements." },
   { icon: Users, title: "Adjusted Class Sizes", desc: "Personalized attention with an optimal teacher-to-student ratio." },
 ];

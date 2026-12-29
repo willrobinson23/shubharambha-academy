@@ -138,7 +138,7 @@ const Gallery = () => {
             </h1>
             <p className="text-white/90 text-center mt-3 sm:mt-4 max-w-2xl mx-auto text-sm sm:text-lg drop-shadow px-2 sm:px-0">
               {activeAlbum?.description ||
-                "Glimpses of life at Shubharambha Academy — our events, classrooms, and campus."}
+                "Glimpses of life at Shubharambha Academy — our events, classrooms, and school."}
             </p>
           </ScrollReveal>
         </div>

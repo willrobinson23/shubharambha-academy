@@ -290,7 +290,7 @@ const AdminVideos = () => {
               <Video className="h-6 w-6 text-primary" /> Home Videos ("Explore Us")
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Control the Home page video showcase, customize its layout, and add YouTube or MP4 campus videos.
+              Control the Home page video showcase, customize its layout, and add YouTube or MP4 school videos.
             </p>
           </div>
           <Button
@@ -388,7 +388,7 @@ const AdminVideos = () => {
             <CardHeader className="flex flex-row items-start sm:items-center justify-between gap-4 space-y-0">
               <div>
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Film className="h-5 w-5 text-primary" /> Campus Videos ({videos.length})
+                  <Film className="h-5 w-5 text-primary" /> School Videos ({videos.length})
                 </CardTitle>
                 <CardDescription className="mt-1">
                   Add multiple YouTube links or MP4 videos and choose which one plays first.
@@ -570,7 +570,7 @@ const AdminVideos = () => {
                   <Film className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
                   <p className="text-sm font-medium">No videos added yet</p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Click "Add Video" to add campus tours, event highlights, or YouTube videos.
+                    Click "Add Video" to add school tours, event highlights, or YouTube videos.
                   </p>
                 </div>
               ) : (

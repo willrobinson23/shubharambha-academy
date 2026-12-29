@@ -351,7 +351,7 @@ const AdminGallery = () => {
           <div>
             <h1 className="text-2xl font-display font-bold">Manage Gallery</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Create individual event/program gallery sections with multiple photos, or add general campus photos.
+              Create individual event/program gallery sections with multiple photos, or add general school photos.
             </p>
           </div>
         </div>
