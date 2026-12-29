@@ -174,9 +174,9 @@ export const ShubhuRobotMascot = ({
             setRobotAnim("Idle");
           }}
           aria-label={`Chat with ${settings.botName}`}
-          className="group relative flex flex-col items-center focus:outline-none w-[72px] sm:w-24 shrink-0"
+          className="group relative flex flex-col items-center focus:outline-none w-[72px] sm:w-[88px] shrink-0"
         >
-          <div className="relative w-16 h-[72px] sm:w-20 sm:h-24 overflow-hidden transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+          <div className="relative w-16 h-[72px] sm:w-[74px] sm:h-[88px] overflow-hidden transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
             <div className="absolute inset-0">
               <Shubhu3DRobot
                 animation={robotAnim}
