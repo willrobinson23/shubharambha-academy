@@ -82,13 +82,53 @@ describe("Mr. Shubhu chatbot", () => {
     );
     expect(reviewReply.startFlow).toBe("review");
 
-    const eventReply = generateMrShubhuReply(
+    const pastOnlyUpcomingReply = generateMrShubhuReply(
       "Tell me about upcoming events",
       DEFAULT_CHATBOT_SETTINGS,
-      MOCK_KNOWLEDGE
+      {
+        ...MOCK_KNOWLEDGE,
+        softwareData: {
+          teachers: [],
+          staffs: [],
+          teacherClasses: [],
+          teacherSubjects: [],
+          subjects: [],
+          sections: [],
+          academicYears: [],
+          calendarEvents: [
+            {
+              date_bs: "2083/03/26",
+              title: "First Terminal Examination",
+              type: "exam",
+              description: "Past exam",
+            },
+          ],
+        },
+      }
     );
-    expect(eventReply.text).toContain("Blanket Donation Event");
-    expect(eventReply.links?.[0].to).toBe("/events#event-ev1");
+    expect(pastOnlyUpcomingReply.text.toLowerCase()).toContain("no upcoming events");
+    expect(pastOnlyUpcomingReply.text).not.toContain("Blanket Donation Event");
+    expect(pastOnlyUpcomingReply.text).not.toContain("First Terminal Examination");
+
+    const futureUpcomingReply = generateMrShubhuReply(
+      "Tell me about upcoming events",
+      DEFAULT_CHATBOT_SETTINGS,
+      {
+        ...MOCK_KNOWLEDGE,
+        events: [
+          ...MOCK_KNOWLEDGE.events,
+          {
+            id: "ev-future",
+            title: "Annual Sports Meet",
+            description: "Inter-house sports competition.",
+            event_date: "2099-05-15",
+          },
+        ],
+      }
+    );
+    expect(futureUpcomingReply.text).toContain("Annual Sports Meet");
+    expect(futureUpcomingReply.text).not.toContain("Blanket Donation Event");
+    expect(futureUpcomingReply.links?.[0].to).toBe("/events#event-ev-future");
 
     const customSettings = {
       ...DEFAULT_CHATBOT_SETTINGS,

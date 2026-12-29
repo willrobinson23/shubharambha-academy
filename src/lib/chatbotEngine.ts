@@ -105,6 +105,120 @@ function formatDate(dateStr?: string | null): string {
   return isValid(fb) ? format(fb, "MMM d, yyyy") : dateStr;
 }
 
+const BS_2083_MONTH_DAYS = [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30];
+const BS_2083_START_UTC_MS = Date.UTC(2026, 3, 14); // 2026-04-14 AD = 2083/01/01 BS
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function normalizeDateKey(dateStr?: string | null): string | null {
+  if (!dateStr) return null;
+  const match = String(dateStr).trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (!match) return null;
+  return `${match[1]}-${pad2(Number(match[2]))}-${pad2(Number(match[3]))}`;
+}
+
+export function getTodayDateInfo(now: Date = new Date()): {
+  todayAd: string;
+  todayBs: string;
+  todayBsDisplay: string;
+} {
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  const todayAd = `${y}-${pad2(m)}-${pad2(d)}`;
+
+  const todayUtcMs = Date.UTC(y, m - 1, d);
+  const diffDays = Math.floor((todayUtcMs - BS_2083_START_UTC_MS) / 86_400_000);
+
+  let bsYear = 2083;
+  let bsMonth = 1;
+  let bsDay = 1;
+
+  if (diffDays >= 0 && diffDays < 365) {
+    let rem = diffDays;
+    for (let i = 0; i < BS_2083_MONTH_DAYS.length; i++) {
+      if (rem < BS_2083_MONTH_DAYS[i]) {
+        bsMonth = i + 1;
+        bsDay = rem + 1;
+        break;
+      }
+      rem -= BS_2083_MONTH_DAYS[i];
+    }
+  } else {
+    // Fallback approximation outside 2083 BS (AD + 56y 8m 17d offset)
+    bsYear = y + (m > 4 || (m === 4 && d >= 14) ? 57 : 56);
+    bsMonth = ((m + 8 - 1) % 12) + 1;
+    bsDay = Math.min(29, Math.max(1, d));
+  }
+
+  const todayBs = `${bsYear}-${pad2(bsMonth)}-${pad2(bsDay)}`;
+  return {
+    todayAd,
+    todayBs,
+    todayBsDisplay: `${bsYear}/${pad2(bsMonth)}/${pad2(bsDay)}`,
+  };
+}
+
+function isUpcomingEventQuery(q: string): boolean {
+  return includesAny(q, [
+    "upcoming",
+    "next event",
+    "next program",
+    "future",
+    "coming up",
+    "scheduled",
+    "tomorrow",
+    "this week",
+    "this month",
+  ]);
+}
+
+function partitionEventsByDate(
+  knowledge: SchoolKnowledgeSnapshot,
+  now: Date = new Date()
+) {
+  const dateInfo = getTodayDateInfo(now);
+
+  const upcomingEvents = knowledge.events
+    .filter((ev) => {
+      const key = normalizeDateKey(ev.event_date);
+      return key !== null && key >= dateInfo.todayAd;
+    })
+    .sort((a, b) => (normalizeDateKey(a.event_date) || "").localeCompare(normalizeDateKey(b.event_date) || ""));
+
+  const pastEvents = knowledge.events
+    .filter((ev) => {
+      const key = normalizeDateKey(ev.event_date);
+      return key !== null && key < dateInfo.todayAd;
+    })
+    .sort((a, b) => (normalizeDateKey(b.event_date) || "").localeCompare(normalizeDateKey(a.event_date) || ""));
+
+  const calEvents = knowledge.softwareData?.calendarEvents || [];
+  const upcomingCalendarEvents = calEvents
+    .filter((ev) => {
+      const key = normalizeDateKey(ev.date_bs);
+      return key !== null && key >= dateInfo.todayBs;
+    })
+    .sort((a, b) => (normalizeDateKey(a.date_bs) || "").localeCompare(normalizeDateKey(b.date_bs) || ""));
+
+  const pastCalendarEvents = calEvents
+    .filter((ev) => {
+      const key = normalizeDateKey(ev.date_bs);
+      return key !== null && key < dateInfo.todayBs;
+    })
+    .sort((a, b) => (normalizeDateKey(b.date_bs) || "").localeCompare(normalizeDateKey(a.date_bs) || ""));
+
+  return {
+    ...dateInfo,
+    upcomingEvents,
+    pastEvents,
+    upcomingCalendarEvents,
+    pastCalendarEvents,
+  };
+}
+
 function includesAny(text: string, terms: string[]): boolean {
   return terms.some((t) => text.includes(t));
 }
@@ -496,9 +610,50 @@ export function generateMrShubhuReply(
 
   // 7. Events Intent
   if (includesAny(q, ["event", "program", "celebration", "activity", "activities", "notice"])) {
+    const {
+      upcomingEvents,
+      upcomingCalendarEvents,
+    } = partitionEventsByDate(knowledge);
+
+    if (isUpcomingEventQuery(q)) {
+      if (upcomingEvents.length === 0 && upcomingCalendarEvents.length === 0) {
+        return {
+          text: "There are no upcoming events scheduled right now. Please check back later or visit the Events & Notices page for future updates!",
+          links: [{ label: "Events & Notices", to: "/events" }],
+          quickReplies: ["Latest News", "Photo Gallery", ...buildActionChips(settings)],
+        };
+      }
+
+      const lines: string[] = [];
+      for (const ev of upcomingEvents.slice(0, 4)) {
+        const desc = ev.description
+          ? ` — ${ev.description.slice(0, 90)}${ev.description.length > 90 ? "..." : ""}`
+          : "";
+        lines.push(`• ${ev.title} (${formatDate(ev.event_date)})${desc}`);
+      }
+      for (const cal of upcomingCalendarEvents.slice(0, 4)) {
+        const desc = cal.description
+          ? ` — ${cal.description.slice(0, 90)}${cal.description.length > 90 ? "..." : ""}`
+          : "";
+        lines.push(`• ${cal.title} (${cal.date_bs} B.S.${cal.type ? `, ${cal.type}` : ""})${desc}`);
+      }
+
+      return {
+        text: `Here are our upcoming school events:\n\n${lines.join("\n\n")}`,
+        links: upcomingEvents
+          .slice(0, 2)
+          .map((ev) => ({
+            label: `View: ${ev.title.slice(0, 26)}${ev.title.length > 26 ? "..." : ""}`,
+            to: `/events#event-${ev.id}`,
+          }))
+          .concat([{ label: "All Events", to: "/events" }]),
+        quickReplies: ["Latest News", "Photo Gallery", ...buildActionChips(settings)],
+      };
+    }
+
     if (knowledge.events.length === 0) {
       return {
-        text: "There are no upcoming events listed right now. Check the Events & Notices page anytime for updates!",
+        text: "There are no events listed right now. Check the Events & Notices page anytime for updates!",
         links: [{ label: "Events & Notices", to: "/events" }],
         quickReplies: buildDefaultQuickReplies(settings),
       };
@@ -770,6 +925,7 @@ export async function askMrShubhuWithOptionalAI(
   }
 
   try {
+    const dateInfo = getTodayDateInfo();
     const contextSummary = buildCompactSchoolContext(settings, knowledge);
     const recentHistory = history
       .filter((m) => m.text !== settings.welcomeMessage)
@@ -778,10 +934,12 @@ export async function askMrShubhuWithOptionalAI(
       .join("\n");
 
     const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant (powered by Gemini) on the Shubharambha Academy website (formerly Lyceum International Model School, est. 2052 B.S., Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
-IMPORTANT STYLE & PRIVACY RULES:
+TODAY'S DATE: ${dateInfo.todayAd} AD (${dateInfo.todayBsDisplay} B.S.).
+IMPORTANT STYLE, DATE & PRIVACY RULES:
 - Do NOT start your replies with "Namaste", "Hello", "Hi", or introduce yourself again when answering questions. Jump straight into a helpful, direct, natural answer!
 - Only say hello if the visitor literally just greeted you.
 - Do not overuse emojis.
+- CRITICAL DATE RULE: When asked about "upcoming", "next", "future", or "scheduled" events, ONLY mention events listed under "Upcoming Events" or "Upcoming School Calendar Events". NEVER present past/old events as upcoming! If no upcoming events are listed, clearly say there are no upcoming events scheduled right now — do NOT substitute old data.
 - STRICT PRIVACY: NEVER reveal or discuss private student data, guardian data, attendance, individual marks/results, or personal contact/ID details (phones, emails, addresses, citizenship, blood groups, DOB) of students, guardians, or individual staff. Only share the school's official contact info and public teacher/staff names, posts, classes, subjects, and calendar dates provided below.
 You can answer BOTH:
 1. Any questions about Shubharambha Academy using the live school data below (events, news, achievers, teachers & staff, class/subject assignments, calendar dates, classes, facilities, official contact info).
@@ -846,9 +1004,25 @@ function buildCompactSchoolContext(
   knowledge: SchoolKnowledgeSnapshot
 ): string {
   const s = knowledge.stats;
-  const eventsText = knowledge.events
-    .slice(0, 6)
-    .map((e) => `- ${e.title} (${e.event_date}): ${e.description || ""}`)
+  const {
+    todayAd,
+    todayBsDisplay,
+    upcomingEvents,
+    pastEvents,
+    upcomingCalendarEvents,
+    pastCalendarEvents,
+  } = partitionEventsByDate(knowledge);
+
+  const upcomingEventsText =
+    upcomingEvents.length > 0
+      ? upcomingEvents
+          .slice(0, 6)
+          .map((e) => `- ${e.title} (${e.event_date}): ${e.description || ""}`)
+          .join("\n")
+      : "NONE scheduled right now.";
+  const pastEventsText = pastEvents
+    .slice(0, 5)
+    .map((e) => `- ${e.title} (${e.event_date}) [PAST]: ${e.description || ""}`)
     .join("\n");
   const newsText = knowledge.news
     .slice(0, 6)
@@ -941,25 +1115,40 @@ function buildCompactSchoolContext(
       softwareParts.push(`Subjects by Class:\n${subLines}`);
     }
 
-    if (sw.calendarEvents.length > 0) {
-      const calLines = sw.calendarEvents
+    if (upcomingCalendarEvents.length > 0) {
+      const calLines = upcomingCalendarEvents
         .slice(0, 20)
         .map(
           (ev) =>
-            `- ${ev.date_bs}: ${ev.title}${ev.type ? ` (${ev.type})` : ""}${ev.description ? ` - ${ev.description}` : ""}`
+            `- ${ev.date_bs} B.S.: ${ev.title}${ev.type ? ` (${ev.type})` : ""}${ev.description ? ` - ${ev.description}` : ""}`
         )
         .join("\n");
-      softwareParts.push(`School Calendar Events (BS):\n${calLines}`);
+      softwareParts.push(`Upcoming School Calendar Events (ON or AFTER ${todayBsDisplay} B.S.):\n${calLines}`);
+    } else {
+      softwareParts.push(`Upcoming School Calendar Events (ON or AFTER ${todayBsDisplay} B.S.): NONE scheduled right now.`);
+    }
+
+    if (pastCalendarEvents.length > 0) {
+      const pastCalLines = pastCalendarEvents
+        .slice(0, 10)
+        .map(
+          (ev) =>
+            `- ${ev.date_bs} B.S. [PAST]: ${ev.title}${ev.type ? ` (${ev.type})` : ""}`
+        )
+        .join("\n");
+      softwareParts.push(`Past School Calendar Events (ALREADY ENDED - do NOT report as upcoming):\n${pastCalLines}`);
     }
   }
 
   return [
+    `Today's Date: ${todayAd} AD (${todayBsDisplay} B.S.)`,
     `Admissions Open: ${settings.admissionsOpen} (Year ${settings.admissionsAcademicYear}; Classes: ${settings.openClasses.join(", ")})`,
     `Stats: Students=${s.students || "N/A"}, Teachers=${s.teachers || "N/A"}, Years=${s.years || "N/A"}`,
     `Leadership: Principal Mr. Pashupati Sharma Upadhyay, Vice Principal Mrs. Bhima K Thapa`,
     `Contact: +977 9855066668 / 9855077668, academyshubharambha52@gmail.com, Sun-Fri 10 AM - 4 PM`,
     `Programs: Nursery, LKG-UKG, Class 1-5, Class 6-8, Class 9-10 (SEE), +2 Science & Management (Rolling out soon)`,
-    eventsText ? `Recent Events:\n${eventsText}` : "",
+    `Upcoming Events (ON or AFTER ${todayAd} AD):\n${upcomingEventsText}`,
+    pastEventsText ? `Past/Recent Events (ALREADY ENDED - do NOT report as upcoming):\n${pastEventsText}` : "",
     newsText ? `Latest News:\n${newsText}` : "",
     achieversText ? `Top Achievers:\n${achieversText}` : "",
     ...softwareParts,

@@ -9,6 +9,8 @@ import {
 } from "@/lib/chatbotEngine";
 import { cn } from "@/lib/utils";
 
+const HELLO_COOLDOWN_MS = 60_000;
+
 interface ShubhuRobotMascotProps {
   settings: ChatbotSettings;
   isChatOpen: boolean;
@@ -48,18 +50,19 @@ export const ShubhuRobotMascot = ({
     const audio = helloAudioRef.current;
     if (!audio) return;
     const now = Date.now();
-    if (now - lastHelloPlayedAtRef.current < 1500) return;
+    if (now - lastHelloPlayedAtRef.current < HELLO_COOLDOWN_MS) return;
     lastHelloPlayedAtRef.current = now;
     try {
       audio.currentTime = 0;
       const playPromise = audio.play();
       if (playPromise) {
         playPromise.catch(() => {
-          // Ignore browser autoplay restrictions before first user interaction
+          // Reset cooldown if autoplay was blocked before first user interaction
+          lastHelloPlayedAtRef.current = 0;
         });
       }
     } catch {
-      // Ignore playback errors
+      lastHelloPlayedAtRef.current = 0;
     }
   };
 

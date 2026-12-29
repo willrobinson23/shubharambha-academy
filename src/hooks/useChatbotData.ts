@@ -147,7 +147,7 @@ export function useChatbotData(enableFullKnowledge = true) {
           .from("calendar_events")
           .select("date_bs, title, type, description")
           .order("date_bs", { ascending: false })
-          .limit(30),
+          .limit(100),
       ]);
 
       return {
