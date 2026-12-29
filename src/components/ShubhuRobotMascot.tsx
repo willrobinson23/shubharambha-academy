@@ -174,9 +174,9 @@ export const ShubhuRobotMascot = ({
             setRobotAnim("Idle");
           }}
           aria-label={`Chat with ${settings.botName}`}
-          className="group relative flex flex-col items-center focus:outline-none w-20 sm:w-28 md:w-32 shrink-0"
+          className="group relative flex flex-col items-center focus:outline-none w-[72px] sm:w-24 shrink-0"
         >
-          <div className="relative w-20 h-22 sm:w-24 sm:h-28 md:w-28 md:h-32 overflow-hidden transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+          <div className="relative w-16 h-[72px] sm:w-20 sm:h-24 overflow-hidden transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
             <div className="absolute inset-0">
               <Shubhu3DRobot
                 animation={robotAnim}
@@ -184,9 +184,9 @@ export const ShubhuRobotMascot = ({
                 jumpToOrbit
               />
             </div>
-            <span className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10 h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
+            <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10 h-2.5 w-2.5 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
           </div>
-          <span className="-mt-1 z-10 px-2.5 sm:px-3 py-0.5 rounded-full bg-[#102a6b] text-white border-2 border-[#facc15] text-[10px] sm:text-[11px] font-bold tracking-wide shadow-md group-hover:bg-[#1d4ed8] transition-colors whitespace-nowrap">
+          <span className="-mt-1 z-10 px-2 sm:px-2.5 py-0.5 rounded-full bg-[#102a6b] text-white border-[1.5px] sm:border-2 border-[#facc15] text-[9px] sm:text-[10px] font-bold tracking-wide shadow-md group-hover:bg-[#1d4ed8] transition-colors whitespace-nowrap">
             {settings.botName}
           </span>
         </button>
