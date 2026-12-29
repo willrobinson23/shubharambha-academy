@@ -113,7 +113,8 @@ export function useChatbotData(enableFullKnowledge = true) {
   const { data: softwareData } = useQuery<SoftwareSchoolKnowledge>({
     queryKey: ["chatbot-software-school-data"],
     enabled: enableFullKnowledge && settings.enabled,
-    staleTime: 10 * 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const [
         usersRes,

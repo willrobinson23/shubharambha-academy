@@ -1050,14 +1050,6 @@ function buildCompactSchoolContext(
   const softwareParts: string[] = [];
   const sw = knowledge.softwareData;
   if (sw) {
-    const personNameById = new Map<string, string>();
-    for (const st of sw.staffs) {
-      if (st.id && st.name) personNameById.set(st.id, st.name);
-    }
-    for (const t of sw.teachers || []) {
-      if (t.id && t.name) personNameById.set(t.id, t.name);
-    }
-
     if (sw.academicYears.length > 0 || sw.sections.length > 0) {
       softwareParts.push(
         `Academic Setup: Years=${sw.academicYears.join(", ") || "N/A"}; Sections=${sw.sections.join(", ") || "N/A"}`
@@ -1065,52 +1057,104 @@ function buildCompactSchoolContext(
     }
 
     if (sw.teachers && sw.teachers.length > 0) {
-      const teacherLines = sw.teachers
-        .slice(0, 60)
-        .map((t) => {
-          const meta: string[] = [];
-          if (t.designation) meta.push(t.designation);
-          else if (t.role) meta.push(t.role);
-          if (t.level) meta.push(`Level: ${t.level}`);
-          if (t.is_class_teacher && t.class_teacher_class) {
-            meta.push(
-              `Class Teacher of ${t.class_teacher_class}${t.class_teacher_section ? ` (${t.class_teacher_section})` : ""}`
-            );
-          }
-          return `- ${t.name}${meta.length ? ` (${meta.join(", ")})` : ""}`;
+      const classSortRank = (cls: string): number => {
+        const lower = cls.trim().toLowerCase().replace(/\./g, "");
+        if (lower.includes("nursery")) return -3;
+        if (lower.startsWith("lkg")) return -2;
+        if (lower.startsWith("ukg")) return -1;
+        const num = parseInt(lower, 10);
+        return Number.isNaN(num) ? 999 : num;
+      };
+      const sortClasses = (items: string[]) =>
+        [...items].sort((a, b) => {
+          const diff = classSortRank(a) - classSortRank(b);
+          return diff !== 0 ? diff : a.localeCompare(b);
+        });
+
+      // Group ALL teachers_classes rows per teacher (no truncation!)
+      const classesByTeacher = new Map<string, Set<string>>();
+      for (const tc of sw.teacherClasses) {
+        if (!tc.teacher_id || !tc.class_name) continue;
+        const label = tc.section ? `${tc.class_name} (${tc.section})` : tc.class_name;
+        const set = classesByTeacher.get(tc.teacher_id) || new Set<string>();
+        set.add(label);
+        classesByTeacher.set(tc.teacher_id, set);
+      }
+
+      // Group ALL teachers_subjects rows per teacher -> subject -> classes (no truncation!)
+      const subjectsByTeacher = new Map<string, Map<string, Set<string>>>();
+      for (const ts of sw.teacherSubjects) {
+        if (!ts.teacher_id || !ts.subject_name) continue;
+        const subMap = subjectsByTeacher.get(ts.teacher_id) || new Map<string, Set<string>>();
+        const clsSet = subMap.get(ts.subject_name) || new Set<string>();
+        if (ts.class_name) {
+          clsSet.add(ts.section ? `${ts.class_name} (${ts.section})` : ts.class_name);
+        }
+        subMap.set(ts.subject_name, clsSet);
+        subjectsByTeacher.set(ts.teacher_id, subMap);
+      }
+
+      // Build exact Class Teacher directory strictly from users.is_class_teacher
+      const classTeacherDirectory = sw.teachers
+        .filter((t) => t.is_class_teacher && t.class_teacher_class)
+        .sort((a, b) => {
+          const diff =
+            classSortRank(a.class_teacher_class || "") -
+            classSortRank(b.class_teacher_class || "");
+          if (diff !== 0) return diff;
+          return (a.class_teacher_section || "").localeCompare(b.class_teacher_section || "");
         })
-        .join("\n");
-      softwareParts.push(`Teachers & Academic Leadership (Names & Roles Only, NO private info):\n${teacherLines}`);
+        .map(
+          (t) =>
+            `- Class ${t.class_teacher_class}${t.class_teacher_section ? ` (${t.class_teacher_section})` : ""}: ${t.name}`
+        );
+
+      if (classTeacherDirectory.length > 0) {
+        softwareParts.push(
+          `Official Class Teachers (Homeroom Teachers - EXACT list):\n${classTeacherDirectory.join("\n")}`
+        );
+      }
+
+      const teacherLines = sw.teachers.map((t) => {
+        const parts: string[] = [];
+        if (t.designation) parts.push(`Role: ${t.designation}`);
+        else if (t.role) parts.push(`Role: ${t.role}`);
+        if (t.level) parts.push(`Level: ${t.level}`);
+
+        if (t.is_class_teacher && t.class_teacher_class) {
+          parts.push(
+            `Class Teacher of: Class ${t.class_teacher_class}${t.class_teacher_section ? ` (${t.class_teacher_section})` : ""}`
+          );
+        } else {
+          parts.push("Class Teacher of: None");
+        }
+
+        const subMap = subjectsByTeacher.get(t.id);
+        if (subMap && subMap.size > 0) {
+          const subSummary = Array.from(subMap.entries())
+            .map(([subName, clsSet]) => `${subName} [Classes: ${sortClasses(Array.from(clsSet)).join(", ")}]`)
+            .join("; ");
+          parts.push(`Teaches Subjects: ${subSummary}`);
+        }
+
+        const clsSet = classesByTeacher.get(t.id);
+        if (clsSet && clsSet.size > 0) {
+          parts.push(`Teaches in Classes: ${sortClasses(Array.from(clsSet)).join(", ")}`);
+        }
+
+        return `- ${t.name} | ${parts.join(" | ")}`;
+      });
+
+      softwareParts.push(
+        `Teachers & Academic Leadership (Complete list, Names & Roles Only, NO private info):\n${teacherLines.join("\n")}`
+      );
     }
 
     if (sw.staffs.length > 0) {
       const staffLines = sw.staffs
-        .slice(0, 60)
         .map((st) => `- ${st.name}${st.post ? ` (${st.post})` : ""}`)
         .join("\n");
       softwareParts.push(`School Staffs (Names & Posts Only):\n${staffLines}`);
-    }
-
-    if (sw.teacherClasses.length > 0) {
-      const tcLines = sw.teacherClasses
-        .slice(0, 40)
-        .map((tc) => {
-          const teacherName = personNameById.get(tc.teacher_id);
-          return `- Class ${tc.class_name}${tc.section ? ` (${tc.section})` : ""}: ${teacherName || "Assigned Teacher"}${tc.academic_year ? ` [${tc.academic_year}]` : ""}`;
-        })
-        .join("\n");
-      softwareParts.push(`Class Teachers:\n${tcLines}`);
-    }
-
-    if (sw.teacherSubjects.length > 0) {
-      const tsLines = sw.teacherSubjects
-        .slice(0, 80)
-        .map((ts) => {
-          const teacherName = personNameById.get(ts.teacher_id);
-          return `- ${teacherName || "Teacher"} teaches ${ts.subject_name} in Class ${ts.class_name}${ts.section ? ` (${ts.section})` : ""}`;
-        })
-        .join("\n");
-      softwareParts.push(`Teacher Subject Assignments:\n${tsLines}`);
     }
 
     if (sw.subjects.length > 0) {
