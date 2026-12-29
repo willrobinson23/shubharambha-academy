@@ -5,6 +5,8 @@ import {
   ExternalLink,
   GraduationCap,
   MessageSquareHeart,
+  Mic,
+  MicOff,
   RotateCcw,
   Send,
   Sparkles,
@@ -72,6 +74,7 @@ export const MrShubhuChatbot = () => {
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const [stageAnim, setStageAnim] = useState<RobotAnimation>("Idle");
   const [flow, setFlow] = useState<ActiveFlow>({ kind: "idle" });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -79,6 +82,7 @@ export const MrShubhuChatbot = () => {
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const streamTimerRef = useRef<number | null>(null);
   const animTimerRef = useRef<number | null>(null);
+  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
     if (messages.length === 0) {
@@ -103,8 +107,103 @@ export const MrShubhuChatbot = () => {
     return () => {
       if (streamTimerRef.current !== null) window.clearInterval(streamTimerRef.current);
       if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        // ignore stop errors
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (!isOpen && isListening) {
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        // ignore
+      }
+      setIsListening(false);
+    }
+  }, [isOpen, isListening]);
+
+  const stopVoiceInput = () => {
+    try {
+      recognitionRef.current?.stop?.();
+    } catch {
+      // ignore
+    }
+    setIsListening(false);
+  };
+
+  const toggleVoiceInput = () => {
+    if (isListening) {
+      stopVoiceInput();
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => any;
+      webkitSpeechRecognition?: new () => any;
+    };
+    const SpeechRecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRecognitionCtor) {
+      toast({
+        title: "Voice input not supported",
+        description: "Please use Chrome, Edge, or Safari for voice-to-text.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognitionCtor();
+      recognition.lang = "en-US";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      const baseInput = input.trim();
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        let transcript = "";
+        for (let i = 0; i < event.results.length; i += 1) {
+          transcript += event.results[i][0]?.transcript || "";
+        }
+        const combined = baseInput ? `${baseInput} ${transcript}`.trim() : transcript.trim();
+        setInput(combined);
+      };
+
+      recognition.onerror = (event: any) => {
+        setIsListening(false);
+        if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
+          toast({
+            title: "Microphone permission blocked",
+            description: "Please allow microphone access in your browser to speak to Mr. Shubhu.",
+            variant: "destructive",
+          });
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      toast({
+        title: "Could not start voice input",
+        description: "Please try again or type your message.",
+        variant: "destructive",
+      });
+    }
+  };
 
   if (!settings.enabled) {
     return null;
@@ -810,23 +909,45 @@ export const MrShubhuChatbot = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (isListening) stopVoiceInput();
               handleSend();
             }}
-            className="p-2.5 border-t bg-background flex items-center gap-2 shrink-0"
+            className="p-2.5 border-t bg-background flex items-center gap-1.5 shrink-0"
           >
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={
-                flow.kind === "admission"
+                isListening
+                  ? "Listening... speak now"
+                  : flow.kind === "admission"
                   ? "Type your answer..."
                   : flow.kind === "review"
                   ? "Type your review details..."
-                  : `Say "Hi" or ask ${settings.botName} anything...`
+                  : `Ask ${settings.botName} anything...`
               }
-              className="flex-1 h-9 text-base sm:text-sm border-[#1d4ed8]/40 focus-visible:ring-[#1d4ed8]"
+              className={cn(
+                "flex-1 h-9 text-base sm:text-sm border-[#1d4ed8]/40 focus-visible:ring-[#1d4ed8]",
+                isListening && "border-red-500 ring-1 ring-red-400/50"
+              )}
               disabled={isSubmitting}
             />
+            <Button
+              type="button"
+              size="icon"
+              variant={isListening ? "destructive" : "outline"}
+              onClick={toggleVoiceInput}
+              disabled={isSubmitting}
+              aria-label={isListening ? "Stop voice input" : "Speak to Mr. Shubhu"}
+              title={isListening ? "Stop listening" : "Speak your message (voice-to-text)"}
+              className={cn(
+                "h-9 w-9 shrink-0",
+                !isListening && "border-[#1d4ed8]/40 text-[#102a6b] hover:bg-[#eff6ff]",
+                isListening && "animate-pulse"
+              )}
+            >
+              {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </Button>
             <Button
               type="submit"
               size="icon"
