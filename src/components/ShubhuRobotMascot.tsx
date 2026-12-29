@@ -30,6 +30,38 @@ export const ShubhuRobotMascot = ({
 
   const timersRef = useRef<number[]>([]);
   const recentThoughtsRef = useRef<string[]>([]);
+  const helloAudioRef = useRef<HTMLAudioElement | null>(null);
+  const lastHelloPlayedAtRef = useRef(0);
+
+  useEffect(() => {
+    const audio = new Audio("/shubhu-hello.mp3");
+    audio.preload = "auto";
+    helloAudioRef.current = audio;
+
+    return () => {
+      audio.pause();
+      helloAudioRef.current = null;
+    };
+  }, []);
+
+  const playHelloSound = () => {
+    const audio = helloAudioRef.current;
+    if (!audio) return;
+    const now = Date.now();
+    if (now - lastHelloPlayedAtRef.current < 1500) return;
+    lastHelloPlayedAtRef.current = now;
+    try {
+      audio.currentTime = 0;
+      const playPromise = audio.play();
+      if (playPromise) {
+        playPromise.catch(() => {
+          // Ignore browser autoplay restrictions before first user interaction
+        });
+      }
+    } catch {
+      // Ignore playback errors
+    }
+  };
 
   const clearTimers = () => {
     for (const id of timersRef.current) {
@@ -168,6 +200,7 @@ export const ShubhuRobotMascot = ({
           onMouseEnter={() => {
             setHovered(true);
             setRobotAnim("Wave");
+            playHelloSound();
           }}
           onMouseLeave={() => {
             setHovered(false);
