@@ -609,7 +609,7 @@ export const MrShubhuChatbot = () => {
           )}
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3.5 space-y-3 bg-secondary/20">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3.5 space-y-3 bg-secondary/20">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -815,7 +815,7 @@ export const MrShubhuChatbot = () => {
                   ? "Type your review details..."
                   : `Say "Hi" or ask ${settings.botName} anything...`
               }
-              className="flex-1 h-9 text-sm border-[#1d4ed8]/40 focus-visible:ring-[#1d4ed8]"
+              className="flex-1 h-9 text-base sm:text-sm border-[#1d4ed8]/40 focus-visible:ring-[#1d4ed8]"
               disabled={isSubmitting}
             />
             <Button
