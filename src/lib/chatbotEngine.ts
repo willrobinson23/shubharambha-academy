@@ -970,14 +970,25 @@ ${settings.botName}:`;
           signal: controller.signal,
           body: JSON.stringify({
             contents: [{ parts: [{ text: systemPrompt }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 320 },
+            generationConfig: {
+              temperature: 0.7,
+              maxOutputTokens: 1024,
+            },
           }),
         }
       );
 
       if (res.ok) {
         const json = await res.json();
-        const aiText = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        const candidate = json?.candidates?.[0];
+        const aiText = candidate?.content?.parts
+          ?.filter((p: { text?: string; thought?: boolean }) => !p.thought && p.text)
+          .map((p: { text?: string }) => p.text)
+          .join("")
+          .trim();
+        if (candidate?.finishReason === "MAX_TOKENS") {
+          console.warn("Mr. Shubhu Gemini response hit MAX_TOKENS limit");
+        }
         if (aiText) {
           return {
             text: aiText,

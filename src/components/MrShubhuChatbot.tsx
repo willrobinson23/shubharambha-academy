@@ -81,6 +81,7 @@ export const MrShubhuChatbot = () => {
 
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const streamTimerRef = useRef<number | null>(null);
+  const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -222,10 +223,17 @@ export const MrShubhuChatbot = () => {
     }
   };
 
-  const stopActiveStream = () => {
+  const stopActiveStream = (flush = false) => {
     if (streamTimerRef.current !== null) {
       window.clearInterval(streamTimerRef.current);
       streamTimerRef.current = null;
+    }
+    if (flush && flushStreamRef.current) {
+      const fn = flushStreamRef.current;
+      flushStreamRef.current = null;
+      fn();
+    } else {
+      flushStreamRef.current = null;
     }
   };
 
@@ -235,7 +243,7 @@ export const MrShubhuChatbot = () => {
   };
 
   const pushBotMessage = (msg: Omit<ChatMessage, "id" | "sender">) => {
-    stopActiveStream();
+    stopActiveStream(true);
     const fullText = msg.text;
     const msgId = makeId();
     setIsTyping(true);
@@ -256,6 +264,17 @@ export const MrShubhuChatbot = () => {
         return;
       }
 
+      const flushComplete = () => {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...msg, id: msgId, sender: "bot", text: fullText, streaming: false }
+              : m
+          )
+        );
+      };
+      flushStreamRef.current = flushComplete;
+
       setMessages((prev) => [
         ...prev,
         {
@@ -270,14 +289,8 @@ export const MrShubhuChatbot = () => {
       streamTimerRef.current = window.setInterval(() => {
         cursor += 4;
         if (cursor >= tokens.length) {
-          stopActiveStream();
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === msgId
-                ? { ...msg, id: msgId, sender: "bot", text: fullText, streaming: false }
-                : m
-            )
-          );
+          stopActiveStream(false);
+          flushComplete();
         } else {
           const partial = tokens.slice(0, cursor).join("");
           setMessages((prev) =>
