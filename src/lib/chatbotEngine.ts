@@ -2,6 +2,36 @@ import { format, isValid, parseISO } from "date-fns";
 import { ChatbotSettings } from "@/lib/chatbot";
 import { GalleryAlbum } from "@/lib/galleryAlbums";
 
+export interface SoftwareSchoolKnowledge {
+  staffs: Array<{ id: string; name: string; post: string }>;
+  teacherClasses: Array<{
+    teacher_id: string;
+    class_name: string;
+    section: string;
+    academic_year: string;
+  }>;
+  teacherSubjects: Array<{
+    teacher_id: string;
+    class_name: string;
+    section: string;
+    subject_name: string;
+    academic_year: string;
+  }>;
+  subjects: Array<{
+    class_name: string;
+    subject_name: string;
+    is_internal: boolean;
+  }>;
+  sections: string[];
+  academicYears: string[];
+  calendarEvents: Array<{
+    date_bs: string;
+    title: string;
+    type: string;
+    description: string | null;
+  }>;
+}
+
 export interface SchoolKnowledgeSnapshot {
   stats: Record<string, string>;
   events: Array<{
@@ -41,6 +71,7 @@ export interface SchoolKnowledgeSnapshot {
   albums: GalleryAlbum[];
   highlightedEventIds: string[];
   highlightedNewsIds: string[];
+  softwareData?: SoftwareSchoolKnowledge;
 }
 
 export interface BotActionLink {
@@ -187,6 +218,48 @@ export function generateMrShubhuReply(
     return {
       text: `Hi there! I'm ${botName}. How can I help you today? Ask me anything about Shubharambha Academy!`,
       quickReplies: buildDefaultQuickReplies(settings),
+    };
+  }
+
+  // 0. Strict Privacy Guard: NEVER disclose private student, guardian, attendance, marks, or personal contact/ID data
+  if (
+    includesAny(q, [
+      "student list",
+      "students list",
+      "student data",
+      "student info",
+      "student details",
+      "student record",
+      "student phone",
+      "student address",
+      "guardian detail",
+      "guardian info",
+      "guardian phone",
+      "parent phone",
+      "parent address",
+      "attendance",
+      "attandance",
+      "absent",
+      "citizenship",
+      "blood group",
+      "dob of",
+      "date of birth of",
+      "salary",
+      "teacher phone",
+      "staff phone",
+      "teacher address",
+      "staff address",
+      "teacher email",
+      "staff email",
+      "marksheet",
+      "mark sheet",
+      "student marks",
+      "student result",
+    ])
+  ) {
+    return {
+      text: `For privacy and security reasons, I cannot share student or guardian records, attendance, individual marks/results, or personal contact and ID details. I can help you with public school info, teachers & staff roles, classes, subjects, events, news, and academic calendar dates!`,
+      quickReplies: ["Our Teachers", "Programs & Classes", "Upcoming Events"],
     };
   }
 
@@ -690,12 +763,13 @@ export async function askMrShubhuWithOptionalAI(
       .join("\n");
 
     const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant (powered by Gemini) on the Shubharambha Academy website (formerly Lyceum International Model School, est. 2052 B.S., Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
-IMPORTANT STYLE RULES:
+IMPORTANT STYLE & PRIVACY RULES:
 - Do NOT start your replies with "Namaste", "Hello", "Hi", or introduce yourself again when answering questions. Jump straight into a helpful, direct, natural answer!
 - Only say hello if the visitor literally just greeted you.
 - Do not overuse emojis.
+- STRICT PRIVACY: NEVER reveal or discuss private student data, guardian data, attendance, individual marks/results, or personal contact/ID details (phones, emails, addresses, citizenship, blood groups, DOB) of students, guardians, or individual staff. Only share the school's official contact info and public teacher/staff names, posts, classes, subjects, and calendar dates provided below.
 You can answer BOTH:
-1. Any questions about Shubharambha Academy using the live school data below (events, news, achievers, teachers, classes, facilities, contact info).
+1. Any questions about Shubharambha Academy using the live school data below (events, news, achievers, teachers & staff, class/subject assignments, calendar dates, classes, facilities, official contact info).
 2. Any general or open-ended conversation (study/homework help, general knowledge, friendly chat) naturally like ChatGPT!
 Be warm, concise, accurate, and natural. Never invent school facts or fees not in the live data (if asked about fees or unlisted school policies, kindly advise contacting +977 9855066668 or academyshubharambha52@gmail.com).
 If the user wants to apply/register for admission, guide them to type "Apply for admission" (when Admissions Open = ${settings.admissionsOpen}).
@@ -773,6 +847,72 @@ function buildCompactSchoolContext(
     .map((f) => `Q: ${f.question}\nA: ${f.answer}`)
     .join("\n");
 
+  const softwareParts: string[] = [];
+  const sw = knowledge.softwareData;
+  if (sw) {
+    const staffById = new Map(sw.staffs.map((st) => [st.id, st]));
+
+    if (sw.academicYears.length > 0 || sw.sections.length > 0) {
+      softwareParts.push(
+        `Academic Setup: Years=${sw.academicYears.join(", ") || "N/A"}; Sections=${sw.sections.join(", ") || "N/A"}`
+      );
+    }
+
+    if (sw.staffs.length > 0) {
+      const staffLines = sw.staffs
+        .slice(0, 60)
+        .map((st) => `- ${st.name}${st.post ? ` (${st.post})` : ""}`)
+        .join("\n");
+      softwareParts.push(`School Staffs & Teachers (Names & Posts Only):\n${staffLines}`);
+    }
+
+    if (sw.teacherClasses.length > 0) {
+      const tcLines = sw.teacherClasses
+        .slice(0, 40)
+        .map((tc) => {
+          const teacher = staffById.get(tc.teacher_id);
+          return `- Class ${tc.class_name}${tc.section ? ` (${tc.section})` : ""}: ${teacher ? teacher.name : "Assigned Teacher"}${tc.academic_year ? ` [${tc.academic_year}]` : ""}`;
+        })
+        .join("\n");
+      softwareParts.push(`Class Teachers:\n${tcLines}`);
+    }
+
+    if (sw.teacherSubjects.length > 0) {
+      const tsLines = sw.teacherSubjects
+        .slice(0, 80)
+        .map((ts) => {
+          const teacher = staffById.get(ts.teacher_id);
+          return `- ${teacher ? teacher.name : "Teacher"} teaches ${ts.subject_name} in Class ${ts.class_name}${ts.section ? ` (${ts.section})` : ""}`;
+        })
+        .join("\n");
+      softwareParts.push(`Teacher Subject Assignments:\n${tsLines}`);
+    }
+
+    if (sw.subjects.length > 0) {
+      const byClass = new Map<string, string[]>();
+      for (const sub of sw.subjects) {
+        const list = byClass.get(sub.class_name) || [];
+        if (!list.includes(sub.subject_name)) list.push(sub.subject_name);
+        byClass.set(sub.class_name, list);
+      }
+      const subLines = Array.from(byClass.entries())
+        .map(([cls, subs]) => `- Class ${cls}: ${subs.join(", ")}`)
+        .join("\n");
+      softwareParts.push(`Subjects by Class:\n${subLines}`);
+    }
+
+    if (sw.calendarEvents.length > 0) {
+      const calLines = sw.calendarEvents
+        .slice(0, 20)
+        .map(
+          (ev) =>
+            `- ${ev.date_bs}: ${ev.title}${ev.type ? ` (${ev.type})` : ""}${ev.description ? ` - ${ev.description}` : ""}`
+        )
+        .join("\n");
+      softwareParts.push(`School Calendar Events (BS):\n${calLines}`);
+    }
+  }
+
   return [
     `Admissions Open: ${settings.admissionsOpen} (Year ${settings.admissionsAcademicYear}; Classes: ${settings.openClasses.join(", ")})`,
     `Stats: Students=${s.students || "N/A"}, Teachers=${s.teachers || "N/A"}, Years=${s.years || "N/A"}`,
@@ -782,6 +922,7 @@ function buildCompactSchoolContext(
     eventsText ? `Recent Events:\n${eventsText}` : "",
     newsText ? `Latest News:\n${newsText}` : "",
     achieversText ? `Top Achievers:\n${achieversText}` : "",
+    ...softwareParts,
     faqsText ? `Custom FAQs:\n${faqsText}` : "",
   ]
     .filter(Boolean)

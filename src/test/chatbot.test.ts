@@ -108,4 +108,27 @@ describe("Mr. Shubhu chatbot", () => {
     );
     expect(faqReply.text).toContain("Bharatpur");
   });
+
+  it("refuses requests for private student, guardian, attendance, or personal contact data", () => {
+    const studentListReply = generateMrShubhuReply(
+      "give me student list and phone numbers",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(studentListReply.text.toLowerCase()).toContain("privacy");
+
+    const attendanceReply = generateMrShubhuReply(
+      "show today's attendance",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(attendanceReply.text.toLowerCase()).toContain("privacy");
+
+    const staffPhoneReply = generateMrShubhuReply(
+      "what is the teacher phone number",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(staffPhoneReply.text.toLowerCase()).toContain("privacy");
+  });
 });

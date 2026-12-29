@@ -1,12 +1,16 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { softwareSupabase } from "@/integrations/supabase/softwareClient";
 import {
   CHATBOT_SETTINGS_KEY,
   ChatbotSettings,
   parseChatbotSettings,
 } from "@/lib/chatbot";
-import { SchoolKnowledgeSnapshot } from "@/lib/chatbotEngine";
+import {
+  SchoolKnowledgeSnapshot,
+  SoftwareSchoolKnowledge,
+} from "@/lib/chatbotEngine";
 import { GALLERY_ALBUMS_KEY, parseGalleryAlbums } from "@/lib/galleryAlbums";
 import { HIGHLIGHTED_ITEMS_KEY, parseHighlightedItems } from "@/lib/marquee";
 
@@ -103,6 +107,82 @@ export function useChatbotData(enableFullKnowledge = true) {
     },
   });
 
+  // Safe read-only data from Shubharambha Software Supabase.
+  // STRICTLY excludes students, guardians, attendance, marks, results, users, messages,
+  // and any personal contact/ID columns (phone, email, address, citizenship, blood_group, dob).
+  const { data: softwareData } = useQuery<SoftwareSchoolKnowledge>({
+    queryKey: ["chatbot-software-school-data"],
+    enabled: enableFullKnowledge && settings.enabled,
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const [
+        staffsRes,
+        teacherClassesRes,
+        teacherSubjectsRes,
+        subjectsRes,
+        sectionsRes,
+        yearsRes,
+        calendarRes,
+      ] = await Promise.all([
+        softwareSupabase.from("staffs").select("id, name, post"),
+        softwareSupabase
+          .from("teachers_classes")
+          .select("teacher_id, class_name, section, academic_year"),
+        softwareSupabase
+          .from("teachers_subjects")
+          .select("teacher_id, class_name, section, subject_name, academic_year"),
+        softwareSupabase
+          .from("subjects")
+          .select("class_name, subject_name, is_internal"),
+        softwareSupabase.from("school_sections").select("name"),
+        softwareSupabase.from("school_academic_years").select("name"),
+        softwareSupabase
+          .from("calendar_events")
+          .select("date_bs, title, type, description")
+          .order("date_bs", { ascending: false })
+          .limit(30),
+      ]);
+
+      return {
+        staffs: (staffsRes.data || []).map((s) => ({
+          id: String(s.id),
+          name: String(s.name || ""),
+          post: String(s.post || ""),
+        })),
+        teacherClasses: (teacherClassesRes.data || []).map((tc) => ({
+          teacher_id: String(tc.teacher_id || ""),
+          class_name: String(tc.class_name || ""),
+          section: String(tc.section || ""),
+          academic_year: String(tc.academic_year || ""),
+        })),
+        teacherSubjects: (teacherSubjectsRes.data || []).map((ts) => ({
+          teacher_id: String(ts.teacher_id || ""),
+          class_name: String(ts.class_name || ""),
+          section: String(ts.section || ""),
+          subject_name: String(ts.subject_name || ""),
+          academic_year: String(ts.academic_year || ""),
+        })),
+        subjects: (subjectsRes.data || []).map((sub) => ({
+          class_name: String(sub.class_name || ""),
+          subject_name: String(sub.subject_name || ""),
+          is_internal: Boolean(sub.is_internal),
+        })),
+        sections: (sectionsRes.data || [])
+          .map((sec) => String(sec.name || ""))
+          .filter(Boolean),
+        academicYears: (yearsRes.data || [])
+          .map((yr) => String(yr.name || ""))
+          .filter(Boolean),
+        calendarEvents: (calendarRes.data || []).map((ev) => ({
+          date_bs: String(ev.date_bs || ""),
+          title: String(ev.title || ""),
+          type: String(ev.type || ""),
+          description: ev.description ? String(ev.description) : null,
+        })),
+      };
+    },
+  });
+
   const knowledge = useMemo<SchoolKnowledgeSnapshot>(() => {
     const statsMap: Record<string, string> = {};
     for (const row of statsRows || []) {
@@ -122,8 +202,18 @@ export function useChatbotData(enableFullKnowledge = true) {
       albums,
       highlightedEventIds: highlighted.eventIds,
       highlightedNewsIds: highlighted.newsIds,
+      softwareData,
     };
-  }, [statsRows, events, news, achievers, teamMembers, supportStaff, testimonials]);
+  }, [
+    statsRows,
+    events,
+    news,
+    achievers,
+    teamMembers,
+    supportStaff,
+    testimonials,
+    softwareData,
+  ]);
 
   return {
     settings,
