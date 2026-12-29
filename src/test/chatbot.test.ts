@@ -130,5 +130,12 @@ describe("Mr. Shubhu chatbot", () => {
       MOCK_KNOWLEDGE
     );
     expect(staffPhoneReply.text.toLowerCase()).toContain("privacy");
+
+    const teacherEmailReply = generateMrShubhuReply(
+      "give me teacher email and login details",
+      DEFAULT_CHATBOT_SETTINGS,
+      MOCK_KNOWLEDGE
+    );
+    expect(teacherEmailReply.text.toLowerCase()).toContain("privacy");
   });
 });

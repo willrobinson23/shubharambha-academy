@@ -108,14 +108,15 @@ export function useChatbotData(enableFullKnowledge = true) {
   });
 
   // Safe read-only data from Shubharambha Software Supabase.
-  // STRICTLY excludes students, guardians, attendance, marks, results, users, messages,
-  // and any personal contact/ID columns (phone, email, address, citizenship, blood_group, dob).
+  // STRICTLY excludes students, guardians, attendance, marks, results, messages,
+  // and any personal contact/credential/ID columns (email, phone, address, citizenship, blood_group, dob, employee_code, salary_type).
   const { data: softwareData } = useQuery<SoftwareSchoolKnowledge>({
     queryKey: ["chatbot-software-school-data"],
     enabled: enableFullKnowledge && settings.enabled,
     staleTime: 10 * 60 * 1000,
     queryFn: async () => {
       const [
+        usersRes,
         staffsRes,
         teacherClassesRes,
         teacherSubjectsRes,
@@ -124,6 +125,12 @@ export function useChatbotData(enableFullKnowledge = true) {
         yearsRes,
         calendarRes,
       ] = await Promise.all([
+        softwareSupabase
+          .from("users")
+          .select(
+            "id, name, role, designation, level, is_class_teacher, class_teacher_class, class_teacher_section"
+          )
+          .in("role", ["teacher", "admin"]),
         softwareSupabase.from("staffs").select("id, name, post"),
         softwareSupabase
           .from("teachers_classes")
@@ -144,6 +151,20 @@ export function useChatbotData(enableFullKnowledge = true) {
       ]);
 
       return {
+        teachers: (usersRes.data || []).map((u) => ({
+          id: String(u.id),
+          name: String(u.name || ""),
+          role: String(u.role || ""),
+          designation: u.designation ? String(u.designation) : null,
+          level: u.level ? String(u.level) : null,
+          is_class_teacher: Boolean(u.is_class_teacher),
+          class_teacher_class: u.class_teacher_class
+            ? String(u.class_teacher_class)
+            : null,
+          class_teacher_section: u.class_teacher_section
+            ? String(u.class_teacher_section)
+            : null,
+        })),
         staffs: (staffsRes.data || []).map((s) => ({
           id: String(s.id),
           name: String(s.name || ""),

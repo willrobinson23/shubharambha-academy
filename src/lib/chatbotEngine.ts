@@ -3,6 +3,16 @@ import { ChatbotSettings } from "@/lib/chatbot";
 import { GalleryAlbum } from "@/lib/galleryAlbums";
 
 export interface SoftwareSchoolKnowledge {
+  teachers: Array<{
+    id: string;
+    name: string;
+    role: string;
+    designation: string | null;
+    level: string | null;
+    is_class_teacher: boolean;
+    class_teacher_class: string | null;
+    class_teacher_section: string | null;
+  }>;
   staffs: Array<{ id: string; name: string; post: string }>;
   teacherClasses: Array<{
     teacher_id: string;
@@ -251,6 +261,11 @@ export function generateMrShubhuReply(
       "staff address",
       "teacher email",
       "staff email",
+      "teacher password",
+      "teacher credential",
+      "staff credential",
+      "login detail",
+      "user email",
       "marksheet",
       "mark sheet",
       "student marks",
@@ -850,7 +865,13 @@ function buildCompactSchoolContext(
   const softwareParts: string[] = [];
   const sw = knowledge.softwareData;
   if (sw) {
-    const staffById = new Map(sw.staffs.map((st) => [st.id, st]));
+    const personNameById = new Map<string, string>();
+    for (const st of sw.staffs) {
+      if (st.id && st.name) personNameById.set(st.id, st.name);
+    }
+    for (const t of sw.teachers || []) {
+      if (t.id && t.name) personNameById.set(t.id, t.name);
+    }
 
     if (sw.academicYears.length > 0 || sw.sections.length > 0) {
       softwareParts.push(
@@ -858,20 +879,39 @@ function buildCompactSchoolContext(
       );
     }
 
+    if (sw.teachers && sw.teachers.length > 0) {
+      const teacherLines = sw.teachers
+        .slice(0, 60)
+        .map((t) => {
+          const meta: string[] = [];
+          if (t.designation) meta.push(t.designation);
+          else if (t.role) meta.push(t.role);
+          if (t.level) meta.push(`Level: ${t.level}`);
+          if (t.is_class_teacher && t.class_teacher_class) {
+            meta.push(
+              `Class Teacher of ${t.class_teacher_class}${t.class_teacher_section ? ` (${t.class_teacher_section})` : ""}`
+            );
+          }
+          return `- ${t.name}${meta.length ? ` (${meta.join(", ")})` : ""}`;
+        })
+        .join("\n");
+      softwareParts.push(`Teachers & Academic Leadership (Names & Roles Only, NO private info):\n${teacherLines}`);
+    }
+
     if (sw.staffs.length > 0) {
       const staffLines = sw.staffs
         .slice(0, 60)
         .map((st) => `- ${st.name}${st.post ? ` (${st.post})` : ""}`)
         .join("\n");
-      softwareParts.push(`School Staffs & Teachers (Names & Posts Only):\n${staffLines}`);
+      softwareParts.push(`School Staffs (Names & Posts Only):\n${staffLines}`);
     }
 
     if (sw.teacherClasses.length > 0) {
       const tcLines = sw.teacherClasses
         .slice(0, 40)
         .map((tc) => {
-          const teacher = staffById.get(tc.teacher_id);
-          return `- Class ${tc.class_name}${tc.section ? ` (${tc.section})` : ""}: ${teacher ? teacher.name : "Assigned Teacher"}${tc.academic_year ? ` [${tc.academic_year}]` : ""}`;
+          const teacherName = personNameById.get(tc.teacher_id);
+          return `- Class ${tc.class_name}${tc.section ? ` (${tc.section})` : ""}: ${teacherName || "Assigned Teacher"}${tc.academic_year ? ` [${tc.academic_year}]` : ""}`;
         })
         .join("\n");
       softwareParts.push(`Class Teachers:\n${tcLines}`);
@@ -881,8 +921,8 @@ function buildCompactSchoolContext(
       const tsLines = sw.teacherSubjects
         .slice(0, 80)
         .map((ts) => {
-          const teacher = staffById.get(ts.teacher_id);
-          return `- ${teacher ? teacher.name : "Teacher"} teaches ${ts.subject_name} in Class ${ts.class_name}${ts.section ? ` (${ts.section})` : ""}`;
+          const teacherName = personNameById.get(ts.teacher_id);
+          return `- ${teacherName || "Teacher"} teaches ${ts.subject_name} in Class ${ts.class_name}${ts.section ? ` (${ts.section})` : ""}`;
         })
         .join("\n");
       softwareParts.push(`Teacher Subject Assignments:\n${tsLines}`);
