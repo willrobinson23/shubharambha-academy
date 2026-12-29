@@ -695,7 +695,7 @@ export function generateMrShubhuReply(
 
     const highlightSet = new Set(knowledge.highlightedNewsIds);
     const sorted = [...knowledge.news].sort(
-      (a, b) => Number(highlightSet.has(b.id)) - Number(highlightSet.has(b.id))
+      (a, b) => Number(highlightSet.has(b.id)) - Number(highlightSet.has(a.id))
     );
     const top = sorted.slice(0, 4);
     const lines = top.map((n) => {

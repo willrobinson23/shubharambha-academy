@@ -11,8 +11,6 @@ import {
   Send,
   Sparkles,
   User,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,126 +66,6 @@ function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Strips markdown & symbols so Mr. Shubhu reads replies naturally
-function cleanTextForSpeech(raw: string): string {
-  return raw
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/\*(.*?)\*/g, "$1")
-    .replace(/https?:\/\/\S+/g, "")
-    .replace(/[•★#`_~]/g, " ")
-    .replace(/\|/g, ", ")
-    .replace(/\n+/g, ". ")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
-
-// Picks the sharpest, brightest English voice available (avoids deep male defaults like David/Mark)
-function pickShubhuVoice(cachedVoices?: SpeechSynthesisVoice[]): {
-  voice: SpeechSynthesisVoice | null;
-  isMaleFallback: boolean;
-} {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return { voice: null, isMaleFallback: false };
-  }
-  const voices =
-    cachedVoices && cachedVoices.length > 0
-      ? cachedVoices
-      : window.speechSynthesis.getVoices();
-  if (!voices.length) return { voice: null, isMaleFallback: false };
-
-  const maleNames = [
-    "david",
-    "mark",
-    "george",
-    "daniel",
-    "alex",
-    "guy",
-    "richard",
-    "james",
-    "ravi",
-    "prabhat",
-    "ryan",
-    "eric",
-    "andrew",
-    "brian",
-    "uk english male",
-  ];
-  const isLikelyMale = (name: string) => {
-    const l = name.toLowerCase();
-    return maleNames.some((m) => l.includes(m));
-  };
-
-  // Ordered from cutest / sharpest / clearest to standard bright female
-  const preferred = [
-    "Microsoft Ana Online",
-    "Microsoft Ana",
-    "Microsoft Aria Online",
-    "Microsoft Jenny Online",
-    "Microsoft Sonia Online",
-    "Google UK English Female",
-    "Samantha",
-    "Microsoft Zira",
-    "Microsoft Hazel",
-    "Karen",
-    "Moira",
-    "Tessa",
-    "Fiona",
-    "Victoria",
-    "Google US English",
-  ];
-
-  const englishVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
-  const pool = englishVoices.length > 0 ? englishVoices : voices;
-
-  for (const name of preferred) {
-    const match = pool.find((v) =>
-      v.name.toLowerCase().includes(name.toLowerCase())
-    );
-    if (match) {
-      return { voice: match, isMaleFallback: isLikelyMale(match.name) };
-    }
-  }
-
-  const femaleMatch = pool.find(
-    (v) =>
-      !isLikelyMale(v.name) &&
-      (v.name.toLowerCase().includes("female") ||
-        v.name.toLowerCase().includes("natural") ||
-        v.name.toLowerCase().includes("neural"))
-  );
-  if (femaleMatch) {
-    return { voice: femaleMatch, isMaleFallback: false };
-  }
-
-  const nonMale = pool.find((v) => !isLikelyMale(v.name));
-  if (nonMale) {
-    return { voice: nonMale, isMaleFallback: false };
-  }
-
-  return { voice: pool[0], isMaleFallback: true };
-}
-
-// Breaks text into short crisp sentences so Chrome speechSynthesis never garbles or stalls
-function splitIntoSpeechChunks(text: string): string[] {
-  const sentences = text
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const chunks: string[] = [];
-  let current = "";
-  for (const s of sentences) {
-    if ((current + " " + s).trim().length <= 160) {
-      current = (current + " " + s).trim();
-    } else {
-      if (current) chunks.push(current);
-      current = s;
-    }
-  }
-  if (current) chunks.push(current);
-  return chunks.length > 0 ? chunks : [text];
-}
-
 export const MrShubhuChatbot = () => {
   const { toast } = useToast();
   const { settings, knowledge } = useChatbotData(true);
@@ -197,7 +75,6 @@ export const MrShubhuChatbot = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [stageAnim, setStageAnim] = useState<RobotAnimation>("Idle");
   const [flow, setFlow] = useState<ActiveFlow>({ kind: "idle" });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -207,8 +84,6 @@ export const MrShubhuChatbot = () => {
   const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
-  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
-  const speechSessionRef = useRef(0);
 
   useEffect(() => {
     if (messages.length === 0) {
@@ -230,79 +105,9 @@ export const MrShubhuChatbot = () => {
   }, [messages, isTyping, isOpen]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    const loadVoices = () => {
-      const list = window.speechSynthesis.getVoices();
-      if (list.length > 0) voicesRef.current = list;
-    };
-    loadVoices();
-    window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
-    return () => {
-      window.speechSynthesis.removeEventListener?.("voiceschanged", loadVoices);
-    };
-  }, []);
-
-  const stopShubhuSpeech = () => {
-    speechSessionRef.current += 1;
-    try {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-    } catch {
-      // ignore synthesis cancel errors
-    }
-  };
-
-  const speakShubhuText = (rawText: string) => {
-    if (!voiceEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) {
-      return;
-    }
-    const clean = cleanTextForSpeech(rawText);
-    if (!clean) return;
-
-    const sessionId = speechSessionRef.current + 1;
-    speechSessionRef.current = sessionId;
-
-    try {
-      window.speechSynthesis.cancel();
-      const { voice, isMaleFallback } = pickShubhuVoice(voicesRef.current);
-      const chunks = splitIntoSpeechChunks(clean);
-      // Natural crisp pitch: bright & cute without sounding distorted or deep
-      const pitch = isMaleFallback ? 1.65 : voice?.name.toLowerCase().includes("ana") ? 1.1 : 1.35;
-
-      chunks.forEach((chunk, index) => {
-        const utterance = new SpeechSynthesisUtterance(chunk);
-        if (voice) utterance.voice = voice;
-        utterance.lang = voice?.lang || "en-US";
-        utterance.pitch = pitch;
-        utterance.rate = 1.0;
-        utterance.volume = 1.0;
-
-        if (index === chunks.length - 1) {
-          utterance.onend = () => {
-            if (speechSessionRef.current === sessionId) {
-              setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
-            }
-          };
-          utterance.onerror = () => {
-            if (speechSessionRef.current === sessionId) {
-              setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
-            }
-          };
-        }
-
-        window.speechSynthesis.speak(utterance);
-      });
-    } catch {
-      // Ignore browser speech synthesis restrictions
-    }
-  };
-
-  useEffect(() => {
     return () => {
       if (streamTimerRef.current !== null) window.clearInterval(streamTimerRef.current);
       if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
-      stopShubhuSpeech();
       try {
         recognitionRef.current?.stop?.();
       } catch {
@@ -312,24 +117,15 @@ export const MrShubhuChatbot = () => {
   }, []);
 
   useEffect(() => {
-    if (!isOpen) {
-      stopShubhuSpeech();
-      if (isListening) {
-        try {
-          recognitionRef.current?.stop?.();
-        } catch {
-          // ignore
-        }
-        setIsListening(false);
+    if (!isOpen && isListening) {
+      try {
+        recognitionRef.current?.stop?.();
+      } catch {
+        // ignore
       }
+      setIsListening(false);
     }
   }, [isOpen, isListening]);
-
-  useEffect(() => {
-    if (!voiceEnabled) {
-      stopShubhuSpeech();
-    }
-  }, [voiceEnabled]);
 
   const stopVoiceInput = () => {
     try {
@@ -345,9 +141,6 @@ export const MrShubhuChatbot = () => {
       stopVoiceInput();
       return;
     }
-
-    // Stop Shubhu from talking while the user speaks into the microphone
-    stopShubhuSpeech();
 
     const win = window as unknown as {
       SpeechRecognition?: new () => any;
@@ -458,9 +251,8 @@ export const MrShubhuChatbot = () => {
 
     window.setTimeout(() => {
       setIsTyping(false);
-      const talkDurationMs = Math.min(18000, Math.max(1500, fullText.length * 55));
+      const talkDurationMs = Math.min(7000, Math.max(1500, fullText.length * 42));
       playStageAnimation("Talk", talkDurationMs);
-      speakShubhuText(fullText);
 
       const tokens = fullText.split(/(\s+)/);
 
@@ -511,7 +303,6 @@ export const MrShubhuChatbot = () => {
 
   const resetChat = () => {
     stopActiveStream();
-    stopShubhuSpeech();
     setIsTyping(false);
     setFlow({ kind: "idle" });
     setInput("");
@@ -893,19 +684,6 @@ export const MrShubhuChatbot = () => {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => setVoiceEnabled((prev) => !prev)}
-                title={voiceEnabled ? "Mute Mr. Shubhu voice" : "Unmute Mr. Shubhu voice"}
-                aria-label={voiceEnabled ? "Mute Mr. Shubhu voice" : "Unmute Mr. Shubhu voice"}
-                className="p-1.5 rounded-full hover:bg-white/15 text-white/85 hover:text-white transition-colors"
-              >
-                {voiceEnabled ? (
-                  <Volume2 className="h-4 w-4 text-[#facc15]" />
-                ) : (
-                  <VolumeX className="h-4 w-4 text-white/60" />
-                )}
-              </button>
               <button
                 type="button"
                 onClick={resetChat}
