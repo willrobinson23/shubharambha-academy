@@ -249,7 +249,7 @@ export const UpdateMarquee = ({
       aria-label="Latest school updates and announcements"
       className={cn(
         "w-full overflow-hidden",
-        isPreview ? "relative z-30" : "fixed top-20 md:top-24 left-0 right-0 z-40",
+        isPreview ? "relative z-30" : "fixed top-16 md:top-20 left-0 right-0 z-40",
         themeStyle.wrapper,
         className
       )}

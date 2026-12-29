@@ -3,10 +3,10 @@ import { Button } from "@/components/ui/button";
 import { GraduationCap } from "lucide-react";
 
 export const StickyAdmissionCTA = () => (
-  <div className="fixed bottom-6 right-6 z-40 md:hidden">
+  <div className="fixed bottom-4 left-3 z-40 md:hidden">
     <Link to="/admission">
-      <Button size="lg" className="rounded-full shadow-xl bg-primary hover:bg-primary/90 gap-2">
-        <GraduationCap className="h-5 w-5" />
+      <Button size="default" className="rounded-full shadow-xl bg-primary hover:bg-primary/90 gap-1.5 text-xs px-4 h-10">
+        <GraduationCap className="h-4 w-4" />
         Apply Now
       </Button>
     </Link>

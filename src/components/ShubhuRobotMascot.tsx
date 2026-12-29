@@ -115,12 +115,12 @@ export const ShubhuRobotMascot = ({
       : settings.botName;
 
   return (
-    <div className="fixed bottom-20 right-4 md:bottom-5 md:right-6 z-50 pointer-events-none select-none">
+    <div className="fixed bottom-4 right-3 md:bottom-5 md:right-6 z-50 max-w-[calc(100vw-1.5rem)] pointer-events-none select-none">
       <div className="relative flex flex-col items-end pointer-events-auto">
         {/* Floating Thought Bubble above his head */}
         {thought && !bubbleDismissed && (
-          <div className="mb-1 mr-1 flex flex-col items-end animate-shubhu-bob">
-            <div className="max-w-[245px] rounded-2xl bg-background/95 backdrop-blur-md text-foreground border-2 border-[#1d4ed8]/35 shadow-xl px-3.5 py-2.5 text-xs flex items-start gap-2">
+          <div className="mb-1 mr-0.5 flex flex-col items-end animate-shubhu-bob max-w-[calc(100vw-1.5rem)]">
+            <div className="max-w-[min(240px,calc(100vw-2rem))] rounded-2xl bg-background/95 backdrop-blur-md text-foreground border-2 border-[#1d4ed8]/35 shadow-xl px-3 py-2 text-xs flex items-start gap-2">
               <button
                 type="button"
                 onClick={() => onOpenChat()}
@@ -174,9 +174,9 @@ export const ShubhuRobotMascot = ({
             setRobotAnim("Idle");
           }}
           aria-label={`Chat with ${settings.botName}`}
-          className="group relative flex flex-col items-center focus:outline-none w-28 sm:w-32 shrink-0"
+          className="group relative flex flex-col items-center focus:outline-none w-20 sm:w-28 md:w-32 shrink-0"
         >
-          <div className="relative w-24 h-28 sm:w-28 sm:h-32 overflow-hidden transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+          <div className="relative w-20 h-22 sm:w-24 sm:h-28 md:w-28 md:h-32 overflow-hidden transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
             <div className="absolute inset-0">
               <Shubhu3DRobot
                 animation={robotAnim}
@@ -184,9 +184,9 @@ export const ShubhuRobotMascot = ({
                 jumpToOrbit
               />
             </div>
-            <span className="absolute top-3 right-3 z-10 h-3 w-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
+            <span className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10 h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />
           </div>
-          <span className="-mt-1 z-10 px-3 py-0.5 rounded-full bg-[#102a6b] text-white border-2 border-[#facc15] text-[11px] font-bold tracking-wide shadow-md group-hover:bg-[#1d4ed8] transition-colors whitespace-nowrap">
+          <span className="-mt-1 z-10 px-2.5 sm:px-3 py-0.5 rounded-full bg-[#102a6b] text-white border-2 border-[#facc15] text-[10px] sm:text-[11px] font-bold tracking-wide shadow-md group-hover:bg-[#1d4ed8] transition-colors whitespace-nowrap">
             {settings.botName}
           </span>
         </button>

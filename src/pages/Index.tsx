@@ -244,27 +244,39 @@ const Index = () => {
     <PublicLayout>
       {/* Dynamic Advertisement Popup Overlay */}
       {showPopup && popupActive && popupImageUrl && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
-          <div className="relative max-w-2xl w-full animate-in zoom-in-95 fade-in duration-300">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
+          onClick={() => setShowPopup(false)}
+        >
+          <div
+            className="relative max-w-2xl w-fit max-h-[calc(100dvh-3rem)] animate-in zoom-in-95 fade-in duration-300"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
+              type="button"
+              aria-label="Close advertisement popup"
               onClick={() => setShowPopup(false)}
-              className="absolute -top-3 -right-3 md:-top-5 md:-right-5 z-10 bg-white text-black p-2 rounded-full shadow-lg hover:scale-110 transition-transform"
+              className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 bg-yellow-500 hover:bg-yellow-400 text-black border-2 border-white h-9 w-9 sm:h-10 sm:w-10 rounded-full shadow-xl flex items-center justify-center hover:scale-105 transition-transform"
             >
               <X className="h-5 w-5" />
             </button>
             <div
-              className="rounded-xl overflow-hidden shadow-2xl cursor-pointer ring-4 ring-primary/20 hover:ring-primary/50 transition-all duration-300"
+              className="rounded-xl overflow-hidden shadow-2xl cursor-pointer ring-4 ring-primary/20 hover:ring-primary/50 transition-all duration-300 bg-white"
               onClick={() => {
                 if (popupLinkUrl) {
-                  if (popupLinkUrl.startsWith('http')) {
-                    window.open(popupLinkUrl, '_blank');
+                  if (popupLinkUrl.startsWith("http")) {
+                    window.open(popupLinkUrl, "_blank");
                   } else {
                     navigate(popupLinkUrl);
                   }
                 }
               }}
             >
-              <img src={popupImageUrl} alt="Advertisement" className="w-full h-auto object-contain bg-white" />
+              <img
+                src={popupImageUrl}
+                alt="Advertisement"
+                className="block max-w-full max-h-[calc(100dvh-5rem)] w-auto h-auto object-contain bg-white"
+              />
             </div>
           </div>
         </div>

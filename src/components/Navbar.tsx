@@ -31,9 +31,9 @@ export const Navbar = () => {
     <nav className={cn(
       "fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-background/95 backdrop-blur-md shadow-sm border-b"
     )}>
-      <div className="container mx-auto px-4 flex items-center justify-between h-20 md:h-24">
+      <div className="container mx-auto px-4 flex items-center justify-between h-16 md:h-20">
         <a href="/" className="flex items-center">
-          <img src="/logo.png" alt="Shubharambha Academy" className="h-12 md:h-16 lg:h-20 w-auto" />
+          <img src="/logo.png" alt="Shubharambha Academy" className="h-11 md:h-14 lg:h-16 w-auto" />
         </a>
 
         {/* Desktop nav */}

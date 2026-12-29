@@ -524,15 +524,15 @@ export const MrShubhuChatbot = () => {
         <div
           role="dialog"
           aria-label={`${settings.botName} AI Assistant`}
-          className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[390px] max-w-[390px] flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200"
+          className="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-5 sm:right-6 z-50 w-auto sm:w-[390px] max-w-[390px] mx-auto sm:mx-0 flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200"
         >
           {/* 3D Robot Peeking From Behind the Top Edge of the Chat Box */}
-          <div className="relative h-14 sm:h-16 w-full pointer-events-none select-none overflow-visible z-0 flex items-end justify-start pl-4">
-            <div className="relative w-24 h-24 sm:w-28 sm:h-28 translate-y-11 sm:translate-y-12 shrink-0">
+          <div className="relative h-12 sm:h-16 w-full pointer-events-none select-none overflow-hidden sm:overflow-visible z-0 flex items-end justify-start pl-3 sm:pl-4">
+            <div className="relative w-20 h-20 sm:w-28 sm:h-28 translate-y-9 sm:translate-y-12 shrink-0">
               <Shubhu3DRobot animation={stageAnim} orbit="15deg 82deg auto" />
             </div>
             {(stageAnim === "Think" || stageAnim === "Talk" || stageAnim === "Wave") && (
-              <span className="mb-2 -ml-4 sm:-ml-5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20 shadow-md animate-in fade-in zoom-in-95 duration-200">
+              <span className="mb-1.5 sm:mb-2 -ml-3 sm:-ml-5 text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20 shadow-md animate-in fade-in zoom-in-95 duration-200">
                 {stageAnim === "Think"
                   ? "Thinking..."
                   : stageAnim === "Talk"
@@ -542,7 +542,7 @@ export const MrShubhuChatbot = () => {
             )}
           </div>
 
-          <div className="relative z-10 h-[500px] max-h-[calc(100vh-8rem)] rounded-2xl border-2 border-[#1d4ed8] bg-background shadow-2xl flex flex-col overflow-hidden">
+          <div className="relative z-10 h-[460px] sm:h-[500px] max-h-[calc(100dvh-6.5rem)] rounded-2xl border-2 border-[#1d4ed8] bg-background shadow-2xl flex flex-col overflow-hidden">
           {/* Solid Blue & Yellow Header */}
           <div className="bg-[#102a6b] text-white px-4 py-2.5 flex items-center justify-between shrink-0 border-b-[3px] border-[#facc15]">
             <div className="min-w-0">
