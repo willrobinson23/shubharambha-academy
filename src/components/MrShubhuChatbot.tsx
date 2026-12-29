@@ -81,33 +81,111 @@ function cleanTextForSpeech(raw: string): string {
     .trim();
 }
 
-// Picks a bright, youthful English voice matching public/shubhu-hello.mp3
-function pickShubhuVoice(): SpeechSynthesisVoice | null {
+// Picks the sharpest, brightest English voice available (avoids deep male defaults like David/Mark)
+function pickShubhuVoice(cachedVoices?: SpeechSynthesisVoice[]): {
+  voice: SpeechSynthesisVoice | null;
+  isMaleFallback: boolean;
+} {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return null;
+    return { voice: null, isMaleFallback: false };
   }
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
+  const voices =
+    cachedVoices && cachedVoices.length > 0
+      ? cachedVoices
+      : window.speechSynthesis.getVoices();
+  if (!voices.length) return { voice: null, isMaleFallback: false };
 
+  const maleNames = [
+    "david",
+    "mark",
+    "george",
+    "daniel",
+    "alex",
+    "guy",
+    "richard",
+    "james",
+    "ravi",
+    "prabhat",
+    "ryan",
+    "eric",
+    "andrew",
+    "brian",
+    "uk english male",
+  ];
+  const isLikelyMale = (name: string) => {
+    const l = name.toLowerCase();
+    return maleNames.some((m) => l.includes(m));
+  };
+
+  // Ordered from cutest / sharpest / clearest to standard bright female
   const preferred = [
-    "Google US English",
+    "Microsoft Ana Online",
+    "Microsoft Ana",
     "Microsoft Aria Online",
     "Microsoft Jenny Online",
-    "Microsoft Zira",
+    "Microsoft Sonia Online",
+    "Google UK English Female",
     "Samantha",
+    "Microsoft Zira",
+    "Microsoft Hazel",
     "Karen",
+    "Moira",
     "Tessa",
+    "Fiona",
     "Victoria",
+    "Google US English",
   ];
 
+  const englishVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+  const pool = englishVoices.length > 0 ? englishVoices : voices;
+
   for (const name of preferred) {
-    const match = voices.find(
-      (v) => v.name.toLowerCase().includes(name.toLowerCase()) && v.lang.startsWith("en")
+    const match = pool.find((v) =>
+      v.name.toLowerCase().includes(name.toLowerCase())
     );
-    if (match) return match;
+    if (match) {
+      return { voice: match, isMaleFallback: isLikelyMale(match.name) };
+    }
   }
 
-  return voices.find((v) => v.lang.startsWith("en")) || voices[0];
+  const femaleMatch = pool.find(
+    (v) =>
+      !isLikelyMale(v.name) &&
+      (v.name.toLowerCase().includes("female") ||
+        v.name.toLowerCase().includes("natural") ||
+        v.name.toLowerCase().includes("neural"))
+  );
+  if (femaleMatch) {
+    return { voice: femaleMatch, isMaleFallback: false };
+  }
+
+  const nonMale = pool.find((v) => !isLikelyMale(v.name));
+  if (nonMale) {
+    return { voice: nonMale, isMaleFallback: false };
+  }
+
+  return { voice: pool[0], isMaleFallback: true };
+}
+
+// Breaks text into short crisp sentences so Chrome speechSynthesis never garbles or stalls
+function splitIntoSpeechChunks(text: string): string[] {
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const chunks: string[] = [];
+  let current = "";
+  for (const s of sentences) {
+    if ((current + " " + s).trim().length <= 160) {
+      current = (current + " " + s).trim();
+    } else {
+      if (current) chunks.push(current);
+      current = s;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.length > 0 ? chunks : [text];
 }
 
 export const MrShubhuChatbot = () => {
@@ -129,6 +207,8 @@ export const MrShubhuChatbot = () => {
   const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const speechSessionRef = useRef(0);
 
   useEffect(() => {
     if (messages.length === 0) {
@@ -149,7 +229,21 @@ export const MrShubhuChatbot = () => {
     }
   }, [messages, isTyping, isOpen]);
 
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const loadVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      if (list.length > 0) voicesRef.current = list;
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.("voiceschanged", loadVoices);
+    };
+  }, []);
+
   const stopShubhuSpeech = () => {
+    speechSessionRef.current += 1;
     try {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
@@ -166,25 +260,39 @@ export const MrShubhuChatbot = () => {
     const clean = cleanTextForSpeech(rawText);
     if (!clean) return;
 
+    const sessionId = speechSessionRef.current + 1;
+    speechSessionRef.current = sessionId;
+
     try {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(clean);
-      const voice = pickShubhuVoice();
-      if (voice) utterance.voice = voice;
-      utterance.lang = voice?.lang || "en-US";
-      // Tuned to match the cute, bright, high-pitched mascot tone in /shubhu-hello.mp3
-      utterance.pitch = 1.55;
-      utterance.rate = 1.06;
-      utterance.volume = 0.95;
+      const { voice, isMaleFallback } = pickShubhuVoice(voicesRef.current);
+      const chunks = splitIntoSpeechChunks(clean);
+      // Natural crisp pitch: bright & cute without sounding distorted or deep
+      const pitch = isMaleFallback ? 1.65 : voice?.name.toLowerCase().includes("ana") ? 1.1 : 1.35;
 
-      utterance.onend = () => {
-        setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
-      };
-      utterance.onerror = () => {
-        setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
-      };
+      chunks.forEach((chunk, index) => {
+        const utterance = new SpeechSynthesisUtterance(chunk);
+        if (voice) utterance.voice = voice;
+        utterance.lang = voice?.lang || "en-US";
+        utterance.pitch = pitch;
+        utterance.rate = 1.0;
+        utterance.volume = 1.0;
 
-      window.speechSynthesis.speak(utterance);
+        if (index === chunks.length - 1) {
+          utterance.onend = () => {
+            if (speechSessionRef.current === sessionId) {
+              setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
+            }
+          };
+          utterance.onerror = () => {
+            if (speechSessionRef.current === sessionId) {
+              setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
+            }
+          };
+        }
+
+        window.speechSynthesis.speak(utterance);
+      });
     } catch {
       // Ignore browser speech synthesis restrictions
     }
