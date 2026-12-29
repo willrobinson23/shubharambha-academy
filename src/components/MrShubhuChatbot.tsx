@@ -519,6 +519,15 @@ export const MrShubhuChatbot = () => {
 
   return (
     <>
+      {/* Mobile-only subtle dim backdrop when chat is open */}
+      {isOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] sm:hidden animate-in fade-in duration-200"
+        />
+      )}
+
       {/* Floating Chat Window with 3D Robot Peeking Over the Top */}
       {isOpen && (
         <div
