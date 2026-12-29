@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Menu, X, Facebook, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -25,16 +25,16 @@ export const Navbar = () => {
       "fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-background/95 backdrop-blur-md shadow-sm border-b"
     )}>
       <div className="container mx-auto px-4 flex items-center justify-between h-16 md:h-20">
-        <a href="/" className="flex items-center">
+        <Link to="/" className="flex items-center">
           <img src="/logo.png" alt="Shubharambha Academy" className="h-11 md:h-14 lg:h-16 w-auto" />
-        </a>
+        </Link>
 
         {/* Desktop nav */}
         <div className="hidden lg:flex items-center gap-1">
           {navLinks.map(link => (
-            <a
+            <Link
               key={link.path}
-              href={link.path}
+              to={link.path}
               className={cn(
                 "px-3 py-2 rounded-md text-sm font-medium transition-colors",
                 location.pathname === link.path
@@ -43,7 +43,7 @@ export const Navbar = () => {
               )}
             >
               {link.label}
-            </a>
+            </Link>
           ))}
           <div className="flex items-center gap-4 ml-2 mr-2">
             <a href="https://www.facebook.com/profile.php?id=100057425052347" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-[#1877F2] transition-colors">
@@ -53,9 +53,9 @@ export const Navbar = () => {
               <Mail className="h-5 w-5" />
             </a>
           </div>
-          <a href="/admission">
+          <Link to="/admission">
             <Button className="ml-1 bg-primary hover:bg-primary/90">Apply Now</Button>
-          </a>
+          </Link>
         </div>
 
         {/* Mobile toggle */}
@@ -69,9 +69,9 @@ export const Navbar = () => {
         <div className="lg:hidden bg-background border-t animate-in slide-in-from-top-2">
           <div className="container mx-auto px-4 py-4 flex flex-col gap-1">
             {navLinks.map(link => (
-              <a
+              <Link
                 key={link.path}
-                href={link.path}
+                to={link.path}
                 className={cn(
                   "px-4 py-3 rounded-md text-sm font-medium transition-colors",
                   location.pathname === link.path
@@ -80,11 +80,11 @@ export const Navbar = () => {
                 )}
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
-            <a href="/admission" className="mt-2 text-center">
+            <Link to="/admission" className="mt-2 text-center">
               <Button className="w-full bg-primary hover:bg-primary/90">Apply Now</Button>
-            </a>
+            </Link>
             <div className="flex items-center justify-center gap-6 pt-4 pb-2 mt-2 border-t">
               <a href="https://www.facebook.com/profile.php?id=100057425052347" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-[#1877F2] transition-colors">
                 <Facebook className="h-6 w-6" />

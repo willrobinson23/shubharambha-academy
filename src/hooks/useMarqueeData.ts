@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,23 +20,55 @@ interface UseMarqueeDataOptions {
   ignorePlacement?: boolean;
 }
 
+const MARQUEE_SETTINGS_CACHE_KEY = "shubharambha_marquee_settings_cache";
+
+function readCachedMarqueeSettings(): MarqueeSettings | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = window.localStorage.getItem(MARQUEE_SETTINGS_CACHE_KEY);
+    if (!raw) return null;
+    return parseMarqueeSettings(raw);
+  } catch {
+    return null;
+  }
+}
+
 export function useMarqueeData(options: UseMarqueeDataOptions = {}) {
   const location = useLocation();
   const { overrideSettings, overrideHighlights, ignorePlacement = false } = options;
 
+  const cachedSettings = useMemo(() => readCachedMarqueeSettings(), []);
+
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ["site-stats"],
+    staleTime: 60 * 1000,
     queryFn: async () => {
       const { data } = await supabase.from("site_stats").select("*");
       return data || [];
     },
   });
 
+  const liveSettingsRaw = stats?.find((s) => s.key === MARQUEE_SETTINGS_KEY)?.value;
+
   const settings = useMemo(() => {
     if (overrideSettings) return overrideSettings;
-    const raw = stats?.find((s) => s.key === MARQUEE_SETTINGS_KEY)?.value;
-    return parseMarqueeSettings(raw);
-  }, [overrideSettings, stats]);
+    if (stats) {
+      return parseMarqueeSettings(liveSettingsRaw);
+    }
+    return cachedSettings || parseMarqueeSettings(undefined);
+  }, [overrideSettings, stats, liveSettingsRaw, cachedSettings]);
+
+  // Persist latest marquee settings so even hard reloads render the saved theme immediately
+  useEffect(() => {
+    if (overrideSettings || !stats) return;
+    try {
+      window.localStorage.setItem(MARQUEE_SETTINGS_CACHE_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignore storage quota/privacy errors
+    }
+  }, [overrideSettings, stats, settings]);
+
+  const settingsReady = Boolean(overrideSettings || stats || cachedSettings);
 
   const highlights = useMemo(() => {
     if (overrideHighlights) return overrideHighlights;
@@ -192,7 +224,7 @@ export function useMarqueeData(options: UseMarqueeDataOptions = {}) {
   const matchesPlacement =
     ignorePlacement || settings.placement === "all_pages" || location.pathname === "/";
 
-  const isVisible = settings.enabled && matchesPlacement && items.length > 0;
+  const isVisible = settingsReady && settings.enabled && matchesPlacement && items.length > 0;
 
   return {
     settings,
