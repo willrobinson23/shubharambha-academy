@@ -78,7 +78,7 @@ export const ShubhuRobotMascot = ({
     timersRef.current.push(id);
   };
 
-  const showFloatingThought = (durationMs = 7500) => {
+  const showFloatingThought = (durationMs = 14000) => {
     if (bubbleDismissed || isChatOpen) return;
     const instant = pickInstantShubhuThought(recentThoughtsRef.current);
     recentThoughtsRef.current = [...recentThoughtsRef.current.slice(-7), instant.text];
@@ -113,7 +113,7 @@ export const ShubhuRobotMascot = ({
 
     schedule(() => {
       setThought(null);
-    }, 8500);
+    }, 14000);
 
     return clearTimers;
   }, []);
@@ -129,9 +129,9 @@ export const ShubhuRobotMascot = ({
     const thoughtIntervalId = window.setInterval(() => {
       if (isChatOpen || hovered || bubbleDismissed) return;
       setRobotAnim("Think");
-      showFloatingThought(7000);
+      showFloatingThought(14000);
       schedule(() => setRobotAnim("Idle"), 2200);
-    }, 14000);
+    }, 22000);
 
     return () => {
       window.clearInterval(thoughtIntervalId);
