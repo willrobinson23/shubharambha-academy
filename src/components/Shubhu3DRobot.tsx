@@ -56,6 +56,8 @@ export const Shubhu3DRobot = ({
       ref={viewerRef as React.RefObject<HTMLElement>}
       src="/robot.glb"
       alt="Mr. Shubhu 3D robot assistant"
+      loading="eager"
+      reveal="auto"
       animation-name={animation}
       autoplay
       camera-orbit={orbit}

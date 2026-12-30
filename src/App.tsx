@@ -1,11 +1,12 @@
 import { Suspense, lazy } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { MrShubhuChatbot } from "@/components/MrShubhuChatbot";
 import "./App.css";
 import Index from "./pages/Index";
 
@@ -44,6 +45,12 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const PublicChatbotHost = () => {
+  const { pathname } = useLocation();
+  if (pathname.startsWith("/admin")) return null;
+  return <MrShubhuChatbot />;
+};
 
 const PageFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-background">
@@ -88,6 +95,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          <PublicChatbotHost />
         </BrowserRouter>
       </AuthProvider>
     </TooltipProvider>

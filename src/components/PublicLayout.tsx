@@ -1,14 +1,10 @@
-import { ReactNode, Suspense, lazy } from "react";
+import { ReactNode } from "react";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { StickyAdmissionCTA } from "./StickyAdmissionCTA";
 import { UpdateMarquee } from "./UpdateMarquee";
 import { useMarqueeData } from "@/hooks/useMarqueeData";
 import { cn } from "@/lib/utils";
-
-const MrShubhuChatbot = lazy(() =>
-  import("./MrShubhuChatbot").then((m) => ({ default: m.MrShubhuChatbot }))
-);
 
 export const PublicLayout = ({ children }: { children: ReactNode }) => {
   const { isVisible } = useMarqueeData();
@@ -27,9 +23,6 @@ export const PublicLayout = ({ children }: { children: ReactNode }) => {
       </main>
       <Footer />
       <StickyAdmissionCTA />
-      <Suspense fallback={null}>
-        <MrShubhuChatbot />
-      </Suspense>
     </div>
   );
 };
