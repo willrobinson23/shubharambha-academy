@@ -11,6 +11,8 @@ import {
   Send,
   Sparkles,
   User,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,6 +68,19 @@ function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// Strips markdown & symbols so Fish Audio speaks replies naturally
+function cleanTextForSpeech(raw: string): string {
+  return raw
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[•★#`_~]/g, " ")
+    .replace(/\|/g, ", ")
+    .replace(/\n+/g, ". ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export const MrShubhuChatbot = () => {
   const { toast } = useToast();
   const { settings, knowledge } = useChatbotData(true);
@@ -75,6 +90,7 @@ export const MrShubhuChatbot = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [stageAnim, setStageAnim] = useState<RobotAnimation>("Idle");
   const [flow, setFlow] = useState<ActiveFlow>({ kind: "idle" });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -84,6 +100,9 @@ export const MrShubhuChatbot = () => {
   const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeAudioUrlRef = useRef<string | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (messages.length === 0) {
@@ -104,10 +123,81 @@ export const MrShubhuChatbot = () => {
     }
   }, [messages, isTyping, isOpen]);
 
+  const stopShubhuAudio = () => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (activeAudioRef.current) {
+      activeAudioRef.current.pause();
+      activeAudioRef.current.onended = null;
+      activeAudioRef.current.onerror = null;
+      activeAudioRef.current = null;
+    }
+    if (activeAudioUrlRef.current) {
+      URL.revokeObjectURL(activeAudioUrlRef.current);
+      activeAudioUrlRef.current = null;
+    }
+  };
+
+  const speakWithFishAudio = async (rawText: string) => {
+    if (!voiceEnabled) return;
+    const clean = cleanTextForSpeech(rawText);
+    if (!clean) return;
+
+    stopShubhuAudio();
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+
+    try {
+      const res = await fetch("/.netlify/functions/shubhu-tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({ text: clean }),
+      });
+
+      if (!res.ok) {
+        return;
+      }
+
+      const blob = await res.blob();
+      if (controller.signal.aborted) return;
+
+      const url = URL.createObjectURL(blob);
+      activeAudioUrlRef.current = url;
+      const audio = new Audio(url);
+      activeAudioRef.current = audio;
+
+      audio.onplay = () => {
+        playStageAnimation("Talk");
+      };
+      audio.onended = () => {
+        stopShubhuAudio();
+        setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
+      };
+      audio.onerror = () => {
+        stopShubhuAudio();
+        setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
+      };
+
+      await audio.play().catch(() => {
+        stopShubhuAudio();
+      });
+    } catch {
+      // Ignore aborts or network errors; text reply always works
+    } finally {
+      if (ttsAbortRef.current === controller) {
+        ttsAbortRef.current = null;
+      }
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (streamTimerRef.current !== null) window.clearInterval(streamTimerRef.current);
       if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
+      stopShubhuAudio();
       try {
         recognitionRef.current?.stop?.();
       } catch {
@@ -117,15 +207,24 @@ export const MrShubhuChatbot = () => {
   }, []);
 
   useEffect(() => {
-    if (!isOpen && isListening) {
-      try {
-        recognitionRef.current?.stop?.();
-      } catch {
-        // ignore
+    if (!isOpen) {
+      stopShubhuAudio();
+      if (isListening) {
+        try {
+          recognitionRef.current?.stop?.();
+        } catch {
+          // ignore
+        }
+        setIsListening(false);
       }
-      setIsListening(false);
     }
   }, [isOpen, isListening]);
+
+  useEffect(() => {
+    if (!voiceEnabled) {
+      stopShubhuAudio();
+    }
+  }, [voiceEnabled]);
 
   const stopVoiceInput = () => {
     try {
@@ -141,6 +240,8 @@ export const MrShubhuChatbot = () => {
       stopVoiceInput();
       return;
     }
+
+    stopShubhuAudio();
 
     const win = window as unknown as {
       SpeechRecognition?: new () => any;
@@ -253,6 +354,7 @@ export const MrShubhuChatbot = () => {
       setIsTyping(false);
       const talkDurationMs = Math.min(7000, Math.max(1500, fullText.length * 42));
       playStageAnimation("Talk", talkDurationMs);
+      void speakWithFishAudio(fullText);
 
       const tokens = fullText.split(/(\s+)/);
 
@@ -303,6 +405,7 @@ export const MrShubhuChatbot = () => {
 
   const resetChat = () => {
     stopActiveStream();
+    stopShubhuAudio();
     setIsTyping(false);
     setFlow({ kind: "idle" });
     setInput("");
@@ -684,6 +787,19 @@ export const MrShubhuChatbot = () => {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setVoiceEnabled((prev) => !prev)}
+                title={voiceEnabled ? "Mute Mr. Shubhu voice" : "Unmute Mr. Shubhu voice"}
+                aria-label={voiceEnabled ? "Mute Mr. Shubhu voice" : "Unmute Mr. Shubhu voice"}
+                className="p-1.5 rounded-full hover:bg-white/15 text-white/85 hover:text-white transition-colors"
+              >
+                {voiceEnabled ? (
+                  <Volume2 className="h-4 w-4 text-[#facc15]" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-white/60" />
+                )}
+              </button>
               <button
                 type="button"
                 onClick={resetChat}
