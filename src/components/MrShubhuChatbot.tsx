@@ -325,69 +325,6 @@ export const MrShubhuChatbot = () => {
     setVoiceCaption("Listening...");
   };
 
-  const startBargeInListener = (spokenReplyText: string, sessionId: number) => {
-    if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
-    // Mobile browsers switch to call-audio routing or mute speaker output if mic runs during playback
-    if (typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-      return;
-    }
-    const win = window as unknown as {
-      SpeechRecognition?: new () => any;
-      webkitSpeechRecognition?: new () => any;
-    };
-    const SpeechRecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRecognitionCtor) return;
-
-    stopVoiceModeRecognition();
-
-    const normalizedReply = spokenReplyText
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const interruptKeywords = ["stop", "wait", "hey", "shubhu", "hold", "excuse", "quiet"];
-
-    try {
-      const bargeRec = new SpeechRecognitionCtor();
-      bargeRec.lang = "en-US";
-      bargeRec.interimResults = true;
-      bargeRec.continuous = true;
-      bargeRec.maxAlternatives = 1;
-      voiceRecognitionRef.current = bargeRec;
-
-      bargeRec.onresult = (event: any) => {
-        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
-        let combined = "";
-        for (let i = event.resultIndex || 0; i < event.results.length; i += 1) {
-          combined += event.results[i][0]?.transcript || "";
-        }
-        const normalizedUser = combined
-          .toLowerCase()
-          .replace(/[^a-z0-9\s]/g, " ")
-          .replace(/\s+/g, " ")
-          .trim();
-
-        if (!normalizedUser) return;
-        const userWords = normalizedUser.split(" ").filter((w) => w.length >= 2);
-        const hasKeyword = interruptKeywords.some((kw) => userWords.includes(kw));
-        const isEcho = normalizedReply.includes(normalizedUser);
-
-        if (hasKeyword || (userWords.length >= 2 && !isEcho)) {
-          interruptShubhuSpeaking();
-        }
-      };
-
-      bargeRec.onerror = () => {
-        // Ignore barge-in errors so playback continues smoothly
-      };
-
-      bargeRec.start();
-    } catch {
-      // Ignore if browser blocks concurrent recognition
-    }
-  };
-
   const startVoiceModeTurn = () => {
     if (!voiceModeRef.current) return;
 
@@ -472,7 +409,6 @@ export const MrShubhuChatbot = () => {
         setVoicePhase("speaking");
         setVoiceCaption(reply.text.replace(/\*\*(.*?)\*\*/g, "$1"));
         playStageAnimation("Talk");
-        startBargeInListener(reply.text, sessionId);
 
         if (prepared) {
           await prepared.playAll();
