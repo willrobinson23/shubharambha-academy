@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  AudioLines,
   CheckCircle2,
   ExternalLink,
   GraduationCap,
@@ -11,8 +12,6 @@ import {
   Send,
   Sparkles,
   User,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +25,7 @@ import {
 } from "@/lib/chatbotEngine";
 import { ShubhuRobotMascot } from "@/components/ShubhuRobotMascot";
 import { Shubhu3DRobot, type RobotAnimation } from "@/components/Shubhu3DRobot";
+import { VoiceOrb3D, type VoiceOrbPhase } from "@/components/VoiceOrb3D";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
@@ -116,7 +116,10 @@ export const MrShubhuChatbot = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceModeOpen, setVoiceModeOpen] = useState(false);
+  const [voicePhase, setVoicePhase] = useState<VoiceOrbPhase>("listening");
+  const [voiceTranscript, setVoiceTranscript] = useState("");
+  const [voiceCaption, setVoiceCaption] = useState("");
   const [stageAnim, setStageAnim] = useState<RobotAnimation>("Idle");
   const [flow, setFlow] = useState<ActiveFlow>({ kind: "idle" });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -126,10 +129,19 @@ export const MrShubhuChatbot = () => {
   const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
+  const voiceRecognitionRef = useRef<any>(null);
+  const voiceModeRef = useRef(false);
+  const voiceSessionRef = useRef(0);
+  const voiceSilenceCountRef = useRef(0);
+  const messagesRef = useRef<ChatMessage[]>([]);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeAudioUrlRef = useRef<string | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
   const audioSessionRef = useRef(0);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     if (messages.length === 0) {
@@ -219,7 +231,6 @@ export const MrShubhuChatbot = () => {
     });
 
   const prepareFishAudio = (rawText: string) => {
-    if (!voiceEnabled) return null;
     const clean = cleanTextForSpeech(rawText);
     if (!clean) return null;
 
@@ -255,10 +266,225 @@ export const MrShubhuChatbot = () => {
     };
   };
 
+  const stopVoiceModeRecognition = () => {
+    if (voiceRecognitionRef.current) {
+      try {
+        voiceRecognitionRef.current.onresult = null;
+        voiceRecognitionRef.current.onerror = null;
+        voiceRecognitionRef.current.onend = null;
+        voiceRecognitionRef.current.stop?.();
+      } catch {
+        // ignore stop errors
+      }
+      voiceRecognitionRef.current = null;
+    }
+  };
+
+  const exitVoiceMode = () => {
+    voiceModeRef.current = false;
+    voiceSessionRef.current += 1;
+    stopVoiceModeRecognition();
+    stopShubhuAudio();
+    setVoiceModeOpen(false);
+    setVoiceTranscript("");
+    setVoiceCaption("");
+    setVoicePhase("paused");
+    setStageAnim("Idle");
+  };
+
+  const startVoiceModeTurn = () => {
+    if (!voiceModeRef.current) return;
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => any;
+      webkitSpeechRecognition?: new () => any;
+    };
+    const SpeechRecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRecognitionCtor) {
+      toast({
+        title: "Voice chat not supported",
+        description: "Please use Chrome, Edge, or Safari for Voice-to-Voice chat.",
+        variant: "destructive",
+      });
+      exitVoiceMode();
+      return;
+    }
+
+    stopVoiceModeRecognition();
+    const sessionId = voiceSessionRef.current;
+
+    try {
+      const recognition = new SpeechRecognitionCtor();
+      recognition.lang = "en-US";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+      voiceRecognitionRef.current = recognition;
+
+      let latestTranscript = "";
+      let submitted = false;
+
+      setVoicePhase("listening");
+      setVoiceTranscript("");
+
+      const handleSpokenQuery = async (spoken: string) => {
+        if (submitted || !voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+        submitted = true;
+        voiceSilenceCountRef.current = 0;
+        stopVoiceModeRecognition();
+
+        setVoicePhase("thinking");
+        setVoiceTranscript(spoken);
+        setVoiceCaption("");
+        playStageAnimation("Think");
+
+        const userMsg: ChatMessage = { id: makeId(), sender: "user", text: spoken };
+        const nextHistory = [...messagesRef.current, userMsg];
+        setMessages(nextHistory);
+
+        const reply = await askMrShubhuWithOptionalAI(
+          spoken,
+          nextHistory.map((m) => ({ sender: m.sender, text: m.text })),
+          settings,
+          knowledge
+        );
+
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+
+        const botMsg: ChatMessage = {
+          id: makeId(),
+          sender: "bot",
+          text: reply.text,
+          quickReplies: reply.quickReplies,
+          links: reply.links,
+        };
+        setMessages((prev) => [...prev, botMsg]);
+
+        const prepared = prepareFishAudio(reply.text);
+        if (prepared) {
+          // Wait briefly for the first sentence audio so caption & speech start together
+          await Promise.race([
+            prepared.firstReady,
+            new Promise((resolve) => window.setTimeout(resolve, 2200)),
+          ]);
+        }
+
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+
+        setVoicePhase("speaking");
+        setVoiceCaption(reply.text.replace(/\*\*(.*?)\*\*/g, "$1"));
+        playStageAnimation("Talk");
+
+        if (prepared) {
+          await prepared.playAll();
+        }
+
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+        setStageAnim("Idle");
+        startVoiceModeTurn();
+      };
+
+      recognition.onresult = (event: any) => {
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+        let combined = "";
+        let hasFinal = false;
+        for (let i = 0; i < event.results.length; i += 1) {
+          const res = event.results[i];
+          combined += res[0]?.transcript || "";
+          if (res.isFinal) hasFinal = true;
+        }
+        latestTranscript = combined.trim();
+        setVoiceTranscript(latestTranscript);
+        if (hasFinal && latestTranscript) {
+          void handleSpokenQuery(latestTranscript);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+        if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
+          setVoicePhase("paused");
+          setVoiceCaption("Microphone permission is blocked. Allow mic access and tap to resume.");
+          toast({
+            title: "Microphone permission blocked",
+            description: "Please allow microphone access in your browser for Voice-to-Voice chat.",
+            variant: "destructive",
+          });
+        } else if (event?.error === "no-speech") {
+          voiceSilenceCountRef.current += 1;
+          if (voiceSilenceCountRef.current >= 3) {
+            setVoicePhase("paused");
+            setVoiceCaption("Paused due to silence. Tap the orb or mic to speak.");
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId || submitted) return;
+        if (latestTranscript) {
+          void handleSpokenQuery(latestTranscript);
+        } else if (voiceSilenceCountRef.current < 3) {
+          window.setTimeout(() => {
+            if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
+              startVoiceModeTurn();
+            }
+          }, 250);
+        } else {
+          setVoicePhase("paused");
+        }
+      };
+
+      recognition.start();
+    } catch {
+      setVoicePhase("paused");
+      setVoiceCaption("Tap the orb or mic to start speaking.");
+    }
+  };
+
+  const startVoiceMode = () => {
+    if (isListening) stopVoiceInput();
+    stopActiveStream(true);
+    stopShubhuAudio();
+    voiceSilenceCountRef.current = 0;
+    voiceSessionRef.current += 1;
+    voiceModeRef.current = true;
+    setVoiceModeOpen(true);
+    setVoiceTranscript("");
+    setVoiceCaption(`Speak naturally — ${settings.botName} will listen and reply out loud.`);
+    fetch("/.netlify/functions/shubhu-tts", { method: "OPTIONS" }).catch(() => {});
+    startVoiceModeTurn();
+  };
+
+  const toggleVoiceModeMic = () => {
+    if (voicePhase === "speaking") {
+      // Interrupt Shubhu and start listening immediately
+      stopShubhuAudio();
+      voiceSessionRef.current += 1;
+      voiceSilenceCountRef.current = 0;
+      startVoiceModeTurn();
+      return;
+    }
+    if (voicePhase === "paused") {
+      voiceSilenceCountRef.current = 0;
+      voiceSessionRef.current += 1;
+      startVoiceModeTurn();
+      return;
+    }
+    if (voicePhase === "listening") {
+      stopVoiceModeRecognition();
+      voiceSessionRef.current += 1;
+      setVoicePhase("paused");
+      setVoiceCaption("Mic paused. Tap the orb or mic to resume.");
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (streamTimerRef.current !== null) window.clearInterval(streamTimerRef.current);
       if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
+      voiceModeRef.current = false;
+      stopVoiceModeRecognition();
       stopShubhuAudio();
       try {
         recognitionRef.current?.stop?.();
@@ -270,7 +496,11 @@ export const MrShubhuChatbot = () => {
 
   useEffect(() => {
     if (!isOpen) {
-      stopShubhuAudio();
+      if (voiceModeRef.current) {
+        exitVoiceMode();
+      } else {
+        stopShubhuAudio();
+      }
       if (isListening) {
         try {
           recognitionRef.current?.stop?.();
@@ -281,12 +511,6 @@ export const MrShubhuChatbot = () => {
       }
     }
   }, [isOpen, isListening]);
-
-  useEffect(() => {
-    if (!voiceEnabled) {
-      stopShubhuAudio();
-    }
-  }, [voiceEnabled]);
 
   const stopVoiceInput = () => {
     try {
@@ -414,15 +638,11 @@ export const MrShubhuChatbot = () => {
     setIsTyping(true);
     playStageAnimation("Think");
 
-    const preparedAudio = prepareFishAudio(fullText);
-
-    const revealMessageAndSpeak = () => {
+    // Text chat stays silent — voice replies only play in Voice-to-Voice mode
+    window.setTimeout(() => {
       setIsTyping(false);
       const talkDurationMs = Math.min(7000, Math.max(1500, fullText.length * 42));
       playStageAnimation("Talk", talkDurationMs);
-      if (preparedAudio) {
-        void preparedAudio.playAll();
-      }
 
       const tokens = fullText.split(/(\s+)/);
 
@@ -468,30 +688,7 @@ export const MrShubhuChatbot = () => {
           );
         }
       }, 14);
-    };
-
-    if (!preparedAudio) {
-      window.setTimeout(revealMessageAndSpeak, 60);
-      return;
-    }
-
-    // Wait briefly (up to 2.2s) for the first sentence's audio so text & voice start together
-    let revealed = false;
-    const revealOnce = () => {
-      if (revealed) return;
-      revealed = true;
-      revealMessageAndSpeak();
-    };
-    const fallbackTimer = window.setTimeout(revealOnce, 2200);
-    preparedAudio.firstReady
-      .then(() => {
-        window.clearTimeout(fallbackTimer);
-        revealOnce();
-      })
-      .catch(() => {
-        window.clearTimeout(fallbackTimer);
-        revealOnce();
-      });
+    }, 60);
   };
 
   const resetChat = () => {
@@ -880,20 +1077,25 @@ export const MrShubhuChatbot = () => {
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
-                onClick={() => setVoiceEnabled((prev) => !prev)}
-                title={voiceEnabled ? "Mute Mr. Shubhu voice" : "Unmute Mr. Shubhu voice"}
-                aria-label={voiceEnabled ? "Mute Mr. Shubhu voice" : "Unmute Mr. Shubhu voice"}
-                className="p-1.5 rounded-full hover:bg-white/15 text-white/85 hover:text-white transition-colors"
-              >
-                {voiceEnabled ? (
-                  <Volume2 className="h-4 w-4 text-[#facc15]" />
-                ) : (
-                  <VolumeX className="h-4 w-4 text-white/60" />
+                onClick={voiceModeOpen ? exitVoiceMode : startVoiceMode}
+                title={voiceModeOpen ? "Back to text chat" : "Voice-to-Voice mode"}
+                aria-label={voiceModeOpen ? "Back to text chat" : "Start Voice-to-Voice mode"}
+                className={cn(
+                  "px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-colors",
+                  voiceModeOpen
+                    ? "bg-[#facc15] text-[#102a6b]"
+                    : "bg-white/15 hover:bg-white/25 text-white"
                 )}
+              >
+                <AudioLines className="h-3.5 w-3.5" />
+                <span className="hidden xs:inline">{voiceModeOpen ? "Text" : "Voice"}</span>
               </button>
               <button
                 type="button"
-                onClick={resetChat}
+                onClick={() => {
+                  if (voiceModeOpen) exitVoiceMode();
+                  resetChat();
+                }}
                 title="Reset conversation"
                 aria-label="Reset conversation"
                 className="p-1.5 rounded-full hover:bg-white/15 text-white/85 hover:text-white transition-colors"
@@ -911,6 +1113,124 @@ export const MrShubhuChatbot = () => {
               </button>
             </div>
           </div>
+
+          {voiceModeOpen ? (
+            /* ChatGPT-style Voice-to-Voice Mode with 3D Orb */
+            <div className="flex-1 flex flex-col items-center justify-between px-5 py-4 bg-[#091840] text-white overflow-hidden">
+              <div className="text-center space-y-1">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider",
+                    voicePhase === "listening" && "bg-sky-500/25 text-sky-200 border border-sky-400/40",
+                    voicePhase === "thinking" && "bg-[#facc15]/25 text-[#facc15] border border-[#facc15]/40",
+                    voicePhase === "speaking" && "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40",
+                    voicePhase === "paused" && "bg-white/10 text-white/75 border border-white/20"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-2 w-2 rounded-full",
+                      voicePhase === "listening" && "bg-sky-400 animate-ping",
+                      voicePhase === "thinking" && "bg-[#facc15] animate-pulse",
+                      voicePhase === "speaking" && "bg-emerald-400 animate-pulse",
+                      voicePhase === "paused" && "bg-white/50"
+                    )}
+                  />
+                  {voicePhase === "listening"
+                    ? "Listening..."
+                    : voicePhase === "thinking"
+                    ? "Thinking..."
+                    : voicePhase === "speaking"
+                    ? "Speaking..."
+                    : "Paused"}
+                </span>
+              </div>
+
+              {/* Interactive 3D Voice Orb */}
+              <button
+                type="button"
+                onClick={toggleVoiceModeMic}
+                aria-label={
+                  voicePhase === "speaking"
+                    ? "Interrupt and speak"
+                    : voicePhase === "paused"
+                    ? "Resume listening"
+                    : "Pause microphone"
+                }
+                title={
+                  voicePhase === "speaking"
+                    ? "Tap to interrupt and speak"
+                    : voicePhase === "paused"
+                    ? "Tap to resume listening"
+                    : "Tap to pause mic"
+                }
+                className="relative w-44 h-44 sm:w-48 sm:h-48 focus:outline-none cursor-pointer"
+              >
+                <VoiceOrb3D phase={voicePhase} className="w-full h-full" />
+              </button>
+
+              {/* Live Transcript & Spoken Caption */}
+              <div className="w-full min-h-[56px] max-h-[84px] overflow-y-auto text-center px-2 space-y-1">
+                {voiceTranscript && (
+                  <p className="text-xs sm:text-sm font-medium text-sky-200 line-clamp-2">
+                    "{voiceTranscript}"
+                  </p>
+                )}
+                {voiceCaption && (
+                  <p className="text-xs text-white/85 leading-relaxed line-clamp-3">
+                    {voiceCaption}
+                  </p>
+                )}
+              </div>
+
+              {/* Voice Mode Bottom Controls */}
+              <div className="flex items-center justify-center gap-5 pt-1">
+                <button
+                  type="button"
+                  onClick={toggleVoiceModeMic}
+                  aria-label={
+                    voicePhase === "listening"
+                      ? "Mute microphone"
+                      : voicePhase === "speaking"
+                      ? "Interrupt and listen"
+                      : "Resume microphone"
+                  }
+                  title={
+                    voicePhase === "listening"
+                      ? "Pause mic"
+                      : voicePhase === "speaking"
+                      ? "Interrupt & speak"
+                      : "Resume mic"
+                  }
+                  className={cn(
+                    "h-12 w-12 rounded-full flex items-center justify-center transition-all shadow-lg",
+                    voicePhase === "listening"
+                      ? "bg-sky-500 text-white hover:bg-sky-400"
+                      : voicePhase === "speaking"
+                      ? "bg-[#facc15] text-[#102a6b] hover:bg-yellow-400"
+                      : "bg-white/15 text-white hover:bg-white/25"
+                  )}
+                >
+                  {voicePhase === "paused" ? (
+                    <MicOff className="h-5 w-5" />
+                  ) : (
+                    <Mic className="h-5 w-5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={exitVoiceMode}
+                  aria-label="End voice chat"
+                  title="End voice chat"
+                  className="h-12 w-12 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-lg"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
 
           {/* Active Flow Banner */}
           {flow.kind !== "idle" && (
@@ -1158,8 +1478,8 @@ export const MrShubhuChatbot = () => {
               variant={isListening ? "destructive" : "outline"}
               onClick={toggleVoiceInput}
               disabled={isSubmitting}
-              aria-label={isListening ? "Stop voice input" : "Speak to Mr. Shubhu"}
-              title={isListening ? "Stop listening" : "Speak your message (voice-to-text)"}
+              aria-label={isListening ? "Stop voice input" : "Voice to text"}
+              title={isListening ? "Stop listening" : "Voice to text"}
               className={cn(
                 "h-9 w-9 shrink-0",
                 !isListening && "border-[#1d4ed8]/40 text-[#102a6b] hover:bg-[#eff6ff]",
@@ -1168,16 +1488,32 @@ export const MrShubhuChatbot = () => {
             >
               {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
-            <Button
-              type="submit"
-              size="icon"
-              className="h-9 w-9 shrink-0 bg-[#facc15] hover:bg-yellow-400 text-[#102a6b]"
-              disabled={!input.trim() || isSubmitting}
-              aria-label="Send message"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
+            {input.trim() ? (
+              <Button
+                type="submit"
+                size="icon"
+                className="h-9 w-9 shrink-0 bg-[#facc15] hover:bg-yellow-400 text-[#102a6b]"
+                disabled={isSubmitting}
+                aria-label="Send message"
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="icon"
+                onClick={startVoiceMode}
+                disabled={isSubmitting}
+                aria-label="Start Voice-to-Voice chat"
+                title="Voice-to-Voice chat (talk with Mr. Shubhu)"
+                className="h-9 w-9 shrink-0 rounded-full bg-[#102a6b] hover:bg-[#1d4ed8] text-[#facc15]"
+              >
+                <AudioLines className="h-4 w-4" />
+              </Button>
+            )}
           </form>
+            </>
+          )}
           </div>
         </div>
       )}
