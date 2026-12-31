@@ -81,6 +81,32 @@ function cleanTextForSpeech(raw: string): string {
     .trim();
 }
 
+// Splits text so the first sentence is short (fast start) and subsequent chunks pipeline cleanly
+function splitIntoSpeechChunks(text: string): string[] {
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (sentences.length <= 1) return [text];
+
+  const chunks: string[] = [];
+  let current = "";
+  for (const sentence of sentences) {
+    const maxLen = chunks.length === 0 ? 120 : 260;
+    if (!current) {
+      current = sentence;
+    } else if ((current + " " + sentence).length <= maxLen) {
+      current = `${current} ${sentence}`;
+    } else {
+      chunks.push(current);
+      current = sentence;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.length > 0 ? chunks : [text];
+}
+
 export const MrShubhuChatbot = () => {
   const { toast } = useToast();
   const { settings, knowledge } = useChatbotData(true);
@@ -103,6 +129,7 @@ export const MrShubhuChatbot = () => {
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeAudioUrlRef = useRef<string | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
+  const audioSessionRef = useRef(0);
 
   useEffect(() => {
     if (messages.length === 0) {
@@ -124,6 +151,7 @@ export const MrShubhuChatbot = () => {
   }, [messages, isTyping, isOpen]);
 
   const stopShubhuAudio = () => {
+    audioSessionRef.current += 1;
     if (ttsAbortRef.current) {
       ttsAbortRef.current.abort();
       ttsAbortRef.current = null;
@@ -140,57 +168,91 @@ export const MrShubhuChatbot = () => {
     }
   };
 
-  const speakWithFishAudio = async (rawText: string) => {
-    if (!voiceEnabled) return;
-    const clean = cleanTextForSpeech(rawText);
-    if (!clean) return;
-
-    stopShubhuAudio();
-    const controller = new AbortController();
-    ttsAbortRef.current = controller;
-
+  const fetchTtsBlob = async (text: string, signal: AbortSignal): Promise<Blob | null> => {
     try {
       const res = await fetch("/.netlify/functions/shubhu-tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({ text: clean }),
+        signal,
+        body: JSON.stringify({ text }),
       });
+      if (!res.ok) return null;
+      return await res.blob();
+    } catch {
+      return null;
+    }
+  };
 
-      if (!res.ok) {
+  const playBlobOnce = (blob: Blob, sessionId: number): Promise<void> =>
+    new Promise((resolve) => {
+      if (audioSessionRef.current !== sessionId) {
+        resolve();
         return;
       }
-
-      const blob = await res.blob();
-      if (controller.signal.aborted) return;
-
       const url = URL.createObjectURL(blob);
       activeAudioUrlRef.current = url;
       const audio = new Audio(url);
       activeAudioRef.current = audio;
 
-      audio.onplay = () => {
-        playStageAnimation("Talk");
-      };
-      audio.onended = () => {
-        stopShubhuAudio();
-        setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
-      };
-      audio.onerror = () => {
-        stopShubhuAudio();
-        setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
+      const cleanup = () => {
+        if (activeAudioRef.current === audio) {
+          activeAudioRef.current = null;
+        }
+        if (activeAudioUrlRef.current === url) {
+          URL.revokeObjectURL(url);
+          activeAudioUrlRef.current = null;
+        } else {
+          URL.revokeObjectURL(url);
+        }
+        resolve();
       };
 
-      await audio.play().catch(() => {
-        stopShubhuAudio();
-      });
-    } catch {
-      // Ignore aborts or network errors; text reply always works
-    } finally {
-      if (ttsAbortRef.current === controller) {
-        ttsAbortRef.current = null;
-      }
-    }
+      audio.onplay = () => {
+        if (audioSessionRef.current === sessionId) {
+          playStageAnimation("Talk");
+        }
+      };
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
+
+      audio.play().catch(cleanup);
+    });
+
+  const prepareFishAudio = (rawText: string) => {
+    if (!voiceEnabled) return null;
+    const clean = cleanTextForSpeech(rawText);
+    if (!clean) return null;
+
+    stopShubhuAudio();
+    const sessionId = audioSessionRef.current;
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+
+    const chunks = splitIntoSpeechChunks(clean);
+    const chunkPromises = chunks.map((chunk) => fetchTtsBlob(chunk, controller.signal));
+
+    return {
+      firstReady: chunkPromises[0],
+      playAll: async () => {
+        try {
+          for (const blobPromise of chunkPromises) {
+            if (audioSessionRef.current !== sessionId || controller.signal.aborted) break;
+            const blob = await blobPromise;
+            if (!blob || audioSessionRef.current !== sessionId || controller.signal.aborted) {
+              continue;
+            }
+            await playBlobOnce(blob, sessionId);
+          }
+        } finally {
+          if (ttsAbortRef.current === controller) {
+            ttsAbortRef.current = null;
+          }
+          if (audioSessionRef.current === sessionId) {
+            setStageAnim((cur) => (cur === "Talk" ? "Idle" : cur));
+          }
+        }
+      },
+    };
   };
 
   useEffect(() => {
@@ -341,6 +403,8 @@ export const MrShubhuChatbot = () => {
   const handleOpenChat = () => {
     setIsOpen(true);
     playStageAnimation("Wave", 2500);
+    // Warm up the Netlify TTS function so the first voice reply has no cold-start delay
+    fetch("/.netlify/functions/shubhu-tts", { method: "OPTIONS" }).catch(() => {});
   };
 
   const pushBotMessage = (msg: Omit<ChatMessage, "id" | "sender">) => {
@@ -350,11 +414,15 @@ export const MrShubhuChatbot = () => {
     setIsTyping(true);
     playStageAnimation("Think");
 
-    window.setTimeout(() => {
+    const preparedAudio = prepareFishAudio(fullText);
+
+    const revealMessageAndSpeak = () => {
       setIsTyping(false);
       const talkDurationMs = Math.min(7000, Math.max(1500, fullText.length * 42));
       playStageAnimation("Talk", talkDurationMs);
-      void speakWithFishAudio(fullText);
+      if (preparedAudio) {
+        void preparedAudio.playAll();
+      }
 
       const tokens = fullText.split(/(\s+)/);
 
@@ -400,7 +468,30 @@ export const MrShubhuChatbot = () => {
           );
         }
       }, 14);
-    }, 60);
+    };
+
+    if (!preparedAudio) {
+      window.setTimeout(revealMessageAndSpeak, 60);
+      return;
+    }
+
+    // Wait briefly (up to 2.2s) for the first sentence's audio so text & voice start together
+    let revealed = false;
+    const revealOnce = () => {
+      if (revealed) return;
+      revealed = true;
+      revealMessageAndSpeak();
+    };
+    const fallbackTimer = window.setTimeout(revealOnce, 2200);
+    preparedAudio.firstReady
+      .then(() => {
+        window.clearTimeout(fallbackTimer);
+        revealOnce();
+      })
+      .catch(() => {
+        window.clearTimeout(fallbackTimer);
+        revealOnce();
+      });
   };
 
   const resetChat = () => {

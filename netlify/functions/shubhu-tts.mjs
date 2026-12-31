@@ -68,6 +68,8 @@ export async function handler(event) {
         text,
         reference_id: referenceId,
         format: "mp3",
+        mp3_bitrate: 64,
+        latency: "balanced",
       }),
     });
 
