@@ -145,33 +145,49 @@ export const MrShubhuChatbot = () => {
     "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
   const ensureAudioElement = () => {
-    if (!activeAudioRef.current) {
-      activeAudioRef.current = new Audio();
-      activeAudioRef.current.setAttribute("playsinline", "true");
-    }
     return activeAudioRef.current;
   };
 
-  // Must be called synchronously inside a user tap so iOS Safari & Android Chrome allow async playback
-  const unlockMobileAudio = () => {
-    try {
+  // Must be called synchronously inside a user tap so iOS Safari & Android Chrome allow async playback,
+  // and resolves after releasing audio focus so SpeechRecognition.start() never collides on mobile.
+  const unlockMobileAudio = (): Promise<void> =>
+    new Promise((resolve) => {
       const audio = ensureAudioElement();
-      audio.muted = true;
-      audio.src = SILENT_WAV_URI;
-      const p = audio.play();
-      if (p) {
-        p.then(() => {
-          audio.pause();
-          audio.currentTime = 0;
-          audio.muted = false;
-        }).catch(() => {
-          audio.muted = false;
-        });
+      if (!audio) {
+        resolve();
+        return;
       }
-    } catch {
-      // Ignore unlock errors
-    }
-  };
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        audio.muted = false;
+        resolve();
+      };
+      const fallback = window.setTimeout(finish, 180);
+      try {
+        audio.muted = true;
+        audio.src = SILENT_WAV_URI;
+        const p = audio.play();
+        if (p) {
+          p.then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            window.clearTimeout(fallback);
+            window.setTimeout(finish, 60);
+          }).catch(() => {
+            window.clearTimeout(fallback);
+            finish();
+          });
+        } else {
+          window.clearTimeout(fallback);
+          finish();
+        }
+      } catch {
+        window.clearTimeout(fallback);
+        finish();
+      }
+    });
 
   const stopShubhuAudio = () => {
     audioSessionRef.current += 1;
@@ -184,7 +200,6 @@ export const MrShubhuChatbot = () => {
       activeAudioRef.current.onplay = null;
       activeAudioRef.current.onended = null;
       activeAudioRef.current.onerror = null;
-      activeAudioRef.current.removeAttribute("src");
     }
     if (activeAudioUrlRef.current) {
       URL.revokeObjectURL(activeAudioUrlRef.current);
@@ -213,11 +228,16 @@ export const MrShubhuChatbot = () => {
         resolve();
         return;
       }
+      const audio = ensureAudioElement();
+      if (!audio) {
+        resolve();
+        return;
+      }
       const url = URL.createObjectURL(blob);
       activeAudioUrlRef.current = url;
-      const audio = ensureAudioElement();
       audio.muted = false;
       audio.src = url;
+      audio.load();
 
       const cleanup = () => {
         audio.onplay = null;
@@ -240,7 +260,22 @@ export const MrShubhuChatbot = () => {
       audio.onended = cleanup;
       audio.onerror = cleanup;
 
-      audio.play().catch(cleanup);
+      const startPlayback = () => {
+        if (audioSessionRef.current !== sessionId) {
+          cleanup();
+          return;
+        }
+        audio.play().catch(cleanup);
+      };
+
+      // Brief delay on mobile lets OS switch from mic recording back to media speaker routing
+      const isMobile =
+        typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile) {
+        window.setTimeout(startPlayback, 220);
+      } else {
+        startPlayback();
+      }
     });
 
   const prepareFishAudio = (rawText: string) => {
@@ -468,7 +503,13 @@ export const MrShubhuChatbot = () => {
         if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
         stopVoiceModeRecognition();
         setStageAnim("Idle");
-        startVoiceModeTurn();
+        const isMobile =
+          typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        window.setTimeout(() => {
+          if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
+            startVoiceModeTurn();
+          }
+        }, isMobile ? 350 : 80);
       };
 
       recognition.onresult = (event: any) => {
@@ -532,19 +573,22 @@ export const MrShubhuChatbot = () => {
     if (isListening) stopVoiceInput();
     stopActiveStream(true);
     stopShubhuAudio();
-    unlockMobileAudio();
     voiceSilenceCountRef.current = 0;
     voiceSessionRef.current += 1;
+    const sessionId = voiceSessionRef.current;
     voiceModeRef.current = true;
     setVoiceModeOpen(true);
     setVoiceTranscript("");
     setVoiceCaption(`Speak naturally — ${settings.botName} will listen and reply out loud.`);
     fetch("/.netlify/functions/shubhu-tts", { method: "OPTIONS" }).catch(() => {});
-    startVoiceModeTurn();
+    void unlockMobileAudio().then(() => {
+      if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
+        startVoiceModeTurn();
+      }
+    });
   };
 
   const toggleVoiceModeMic = () => {
-    unlockMobileAudio();
     if (voicePhase === "speaking") {
       interruptShubhuSpeaking();
       return;
@@ -555,7 +599,12 @@ export const MrShubhuChatbot = () => {
     if (voicePhase === "paused") {
       voiceSilenceCountRef.current = 0;
       voiceSessionRef.current += 1;
-      startVoiceModeTurn();
+      const sessionId = voiceSessionRef.current;
+      void unlockMobileAudio().then(() => {
+        if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
+          startVoiceModeTurn();
+        }
+      });
       return;
     }
     if (voicePhase === "listening") {
@@ -1616,6 +1665,9 @@ export const MrShubhuChatbot = () => {
           </div>
         </div>
       )}
+
+      {/* Persistent DOM audio element for reliable mobile iOS/Android playback */}
+      <audio ref={activeAudioRef} playsInline className="hidden" />
 
       {/* 3D Animated Robot Mascot Launcher */}
       <ShubhuRobotMascot
