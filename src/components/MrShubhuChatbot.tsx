@@ -1082,7 +1082,7 @@ export const MrShubhuChatbot = () => {
         <div
           role="dialog"
           aria-label={`${settings.botName} AI Assistant`}
-          className="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-5 sm:right-6 z-50 w-auto sm:w-[390px] max-w-[390px] mx-auto sm:mx-0 flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200"
+          className="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-5 sm:right-6 z-50 w-auto sm:w-[390px] max-w-[390px] mx-auto sm:mx-0 flex flex-col font-sans antialiased animate-in fade-in slide-in-from-bottom-4 duration-200"
         >
           {/* 3D Robot Peeking From Behind the Top Edge of the Chat Box */}
           <div className="relative h-12 sm:h-16 w-full pointer-events-none select-none overflow-hidden sm:overflow-visible z-0 flex items-end justify-start pl-3 sm:pl-4">
@@ -1090,7 +1090,7 @@ export const MrShubhuChatbot = () => {
               <Shubhu3DRobot animation={stageAnim} orbit="15deg 82deg auto" />
             </div>
             {(stageAnim === "Think" || stageAnim === "Talk" || stageAnim === "Wave") && (
-              <span className="mb-1.5 sm:mb-2 -ml-3 sm:-ml-5 text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20 shadow-md animate-in fade-in zoom-in-95 duration-200">
+              <span className="mb-1.5 sm:mb-2 -ml-3 sm:-ml-5 text-[10px] sm:text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-full bg-[#facc15] text-[#102a6b] border border-[#102a6b]/15 shadow-sm animate-in fade-in zoom-in-95 duration-200">
                 {stageAnim === "Think"
                   ? "Thinking..."
                   : stageAnim === "Talk"
@@ -1100,21 +1100,21 @@ export const MrShubhuChatbot = () => {
             )}
           </div>
 
-          <div className="relative z-10 h-[460px] sm:h-[500px] max-h-[calc(100dvh-6.5rem)] rounded-2xl border-2 border-[#1d4ed8] bg-background shadow-2xl flex flex-col overflow-hidden">
-          {/* Solid Blue & Yellow Header */}
-          <div className="bg-[#102a6b] text-white px-4 py-2.5 flex items-center justify-between shrink-0 border-b-[3px] border-[#facc15]">
+          <div className="relative z-10 h-[460px] sm:h-[510px] max-h-[calc(100dvh-6.5rem)] rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-[0_20px_50px_-12px_rgba(16,42,107,0.28)] flex flex-col overflow-hidden">
+          {/* Solid Navy & Gold Minimalist Header */}
+          <div className="bg-[#102a6b] text-white px-4 py-3 flex items-center justify-between shrink-0 border-b-2 border-[#facc15]">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
-                <h3 className="font-display font-bold text-sm sm:text-base truncate leading-tight">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0 ring-2 ring-emerald-400/25" />
+                <h3 className="font-sans font-semibold tracking-[-0.015em] text-[15px] truncate leading-tight">
                   {settings.botName}
                 </h3>
-                <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-[#facc15] text-[#102a6b] shrink-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#facc15] text-[#102a6b] shrink-0">
                   AI
                 </span>
               </div>
               {settings.headerSubtext && (
-                <p className="text-[11px] text-[#facc15]/95 font-medium pl-4 truncate mt-0.5">
+                <p className="text-[11px] text-slate-200/90 font-normal tracking-wide pl-4 truncate mt-0.5">
                   {settings.headerSubtext}
                 </p>
               )}
@@ -1127,10 +1127,10 @@ export const MrShubhuChatbot = () => {
                 title={voiceModeOpen ? "Back to text chat" : "Voice-to-Voice mode"}
                 aria-label={voiceModeOpen ? "Back to text chat" : "Start Voice-to-Voice mode"}
                 className={cn(
-                  "px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-colors",
+                  "px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide inline-flex items-center gap-1.5 transition-colors",
                   voiceModeOpen
                     ? "bg-[#facc15] text-[#102a6b]"
-                    : "bg-white/15 hover:bg-white/25 text-white"
+                    : "bg-white/10 hover:bg-white/20 text-white"
                 )}
               >
                 <AudioLines className="h-3.5 w-3.5" />
@@ -1144,7 +1144,7 @@ export const MrShubhuChatbot = () => {
                 }}
                 title="Reset conversation"
                 aria-label="Reset conversation"
-                className="p-1.5 rounded-full hover:bg-white/15 text-white/85 hover:text-white transition-colors"
+                className="p-1.5 rounded-full hover:bg-white/10 text-white/80 hover:text-white transition-colors"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -1153,7 +1153,7 @@ export const MrShubhuChatbot = () => {
                 onClick={() => setIsOpen(false)}
                 title="Close chat"
                 aria-label="Close chat"
-                className="p-1.5 rounded-full hover:bg-white/15 text-white/85 hover:text-white transition-colors"
+                className="p-1.5 rounded-full hover:bg-white/10 text-white/80 hover:text-white transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1161,8 +1161,8 @@ export const MrShubhuChatbot = () => {
           </div>
 
           {voiceModeOpen ? (
-            /* ChatGPT-style Voice-to-Voice Mode with 3D Orb */
-            <div className="flex-1 flex flex-col items-center justify-between px-5 py-4 bg-[#091840] text-white overflow-hidden">
+            /* ChatGPT-style Voice-to-Voice Mode with Animated Orb */
+            <div className="flex-1 flex flex-col items-center justify-between px-5 py-5 bg-[#060f26] text-white overflow-hidden">
               <div className="text-center space-y-1">
                 <span
                   className={cn(
@@ -1315,38 +1315,38 @@ export const MrShubhuChatbot = () => {
           )}
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3.5 space-y-3 bg-secondary/20">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4 space-y-3.5 bg-slate-50/90 dark:bg-slate-950">
             {messages.map((msg) => (
               <div
                 key={msg.id}
                 className={cn(
-                  "flex gap-2 items-end w-full min-w-0",
+                  "flex gap-2.5 items-end w-full min-w-0",
                   msg.sender === "user" ? "justify-end" : "justify-start"
                 )}
               >
                 {msg.sender === "bot" && (
-                  <div className="h-7 w-7 rounded-full bg-[#102a6b] text-[#facc15] flex items-center justify-center shrink-0">
+                  <div className="h-7 w-7 rounded-full bg-[#102a6b] text-[#facc15] flex items-center justify-center shrink-0 shadow-sm">
                     <Sparkles className="h-3.5 w-3.5" />
                   </div>
                 )}
 
                 <div
                   className={cn(
-                    "max-w-[78%] min-w-0 space-y-2",
+                    "max-w-[80%] min-w-0 space-y-2",
                     msg.sender === "user" && "items-end flex flex-col"
                   )}
                 >
                   <div
                     className={cn(
-                      "rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-line shadow-sm",
+                      "rounded-2xl px-3.5 py-2.5 text-[13px] sm:text-[13.5px] leading-[1.55] tracking-[-0.005em] whitespace-pre-line",
                       msg.sender === "user"
-                        ? "bg-[#1d4ed8] text-white rounded-br-sm"
-                        : "bg-background border text-foreground rounded-bl-sm"
+                        ? "bg-[#102a6b] text-white rounded-br-md shadow-[0_1px_2px_rgba(16,42,107,0.2)]"
+                        : "bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-md shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
                     )}
                   >
                     {msg.text.replace(/\*\*(.*?)\*\*/g, "$1")}
                     {msg.streaming && (
-                      <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[#1d4ed8] animate-pulse" />
+                      <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[#102a6b] dark:bg-[#facc15] animate-pulse" />
                     )}
                   </div>
 
@@ -1360,7 +1360,7 @@ export const MrShubhuChatbot = () => {
                             href={lnk.to}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1d4ed8]/10 text-[#1d4ed8] hover:bg-[#1d4ed8]/20 transition-colors"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[#102a6b] dark:text-sky-300 hover:border-[#102a6b] transition-colors"
                           >
                             {lnk.label} <ExternalLink className="h-3 w-3" />
                           </a>
@@ -1369,7 +1369,7 @@ export const MrShubhuChatbot = () => {
                             key={lnk.to + lnk.label}
                             to={lnk.to}
                             onClick={() => setIsOpen(false)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#1d4ed8]/10 text-[#1d4ed8] hover:bg-[#1d4ed8]/20 transition-colors"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[#102a6b] dark:text-sky-300 hover:border-[#102a6b] transition-colors"
                           >
                             {lnk.label} →
                           </Link>
@@ -1471,7 +1471,7 @@ export const MrShubhuChatbot = () => {
                           key={qr}
                           type="button"
                           onClick={() => handleSend(qr)}
-                          className="text-[11px] font-medium px-2.5 py-1 rounded-full border border-[#1d4ed8]/30 bg-background hover:bg-[#1d4ed8] hover:text-white transition-colors"
+                          className="text-[11.5px] font-medium px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#102a6b] hover:text-[#102a6b] hover:bg-slate-50 transition-colors shadow-[0_1px_1px_rgba(15,23,42,0.03)]"
                         >
                           {qr}
                         </button>
@@ -1481,7 +1481,7 @@ export const MrShubhuChatbot = () => {
                 </div>
 
                 {msg.sender === "user" && (
-                  <div className="h-7 w-7 rounded-full bg-[#facc15] text-[#102a6b] flex items-center justify-center shrink-0 border border-[#102a6b]/20">
+                  <div className="h-7 w-7 rounded-full bg-[#facc15] text-[#102a6b] flex items-center justify-center shrink-0 shadow-sm">
                     <User className="h-3.5 w-3.5" />
                   </div>
                 )}
@@ -1489,14 +1489,14 @@ export const MrShubhuChatbot = () => {
             ))}
 
             {isTyping && (
-              <div className="flex gap-2 items-center">
-                <div className="h-7 w-7 rounded-full bg-[#102a6b] text-[#facc15] flex items-center justify-center shrink-0">
+              <div className="flex gap-2.5 items-center">
+                <div className="h-7 w-7 rounded-full bg-[#102a6b] text-[#facc15] flex items-center justify-center shrink-0 shadow-sm">
                   <Sparkles className="h-3.5 w-3.5" />
                 </div>
-                <div className="rounded-2xl rounded-bl-sm bg-background border px-3.5 py-2 flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60 animate-bounce" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:0.15s]" />
-                  <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:0.3s]" />
+                <div className="rounded-2xl rounded-bl-md bg-white dark:bg-slate-900 border border-slate-200/85 dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.15s]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:0.3s]" />
                 </div>
               </div>
             )}
@@ -1510,7 +1510,7 @@ export const MrShubhuChatbot = () => {
               if (isListening) stopVoiceInput();
               handleSend();
             }}
-            className="p-2.5 border-t bg-background flex items-center gap-1.5 shrink-0"
+            className="px-3 py-2.5 border-t border-slate-200/85 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center gap-1.5 shrink-0"
           >
             <Input
               value={input}
@@ -1525,7 +1525,7 @@ export const MrShubhuChatbot = () => {
                   : `Ask ${settings.botName} anything...`
               }
               className={cn(
-                "flex-1 h-9 text-base sm:text-sm border-[#1d4ed8]/40 focus-visible:ring-[#1d4ed8]",
+                "flex-1 h-9 rounded-full px-3.5 text-base sm:text-[13.5px] bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 focus-visible:ring-1 focus-visible:ring-[#102a6b]",
                 isListening && "border-red-500 ring-1 ring-red-400/50"
               )}
               disabled={isSubmitting}
@@ -1539,8 +1539,8 @@ export const MrShubhuChatbot = () => {
               aria-label={isListening ? "Stop voice input" : "Voice to text"}
               title={isListening ? "Stop listening" : "Voice to text"}
               className={cn(
-                "h-9 w-9 shrink-0",
-                !isListening && "border-[#1d4ed8]/40 text-[#102a6b] hover:bg-[#eff6ff]",
+                "h-9 w-9 rounded-full shrink-0",
+                !isListening && "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#102a6b] hover:bg-slate-100",
                 isListening && "animate-pulse"
               )}
             >
@@ -1550,7 +1550,7 @@ export const MrShubhuChatbot = () => {
               <Button
                 type="submit"
                 size="icon"
-                className="h-9 w-9 shrink-0 bg-[#facc15] hover:bg-yellow-400 text-[#102a6b]"
+                className="h-9 w-9 rounded-full shrink-0 bg-[#102a6b] hover:bg-[#1d4ed8] text-[#facc15] shadow-sm"
                 disabled={isSubmitting}
                 aria-label="Send message"
               >
@@ -1564,7 +1564,7 @@ export const MrShubhuChatbot = () => {
                 disabled={isSubmitting}
                 aria-label="Start Voice-to-Voice chat"
                 title="Voice-to-Voice chat (talk with Mr. Shubhu)"
-                className="h-9 w-9 shrink-0 rounded-full bg-[#102a6b] hover:bg-[#1d4ed8] text-[#facc15]"
+                className="h-9 w-9 rounded-full shrink-0 bg-[#102a6b] hover:bg-[#1d4ed8] text-[#facc15] shadow-sm"
               >
                 <AudioLines className="h-4 w-4" />
               </Button>
