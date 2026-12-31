@@ -1161,27 +1161,27 @@ export const MrShubhuChatbot = () => {
           </div>
 
           {voiceModeOpen ? (
-            /* ChatGPT-style Voice-to-Voice Mode with Animated Orb */
-            <div className="flex-1 flex flex-col items-center justify-between px-5 py-5 bg-[#060f26] text-white overflow-hidden">
+            /* ChatGPT-style Voice-to-Voice Mode with Animated Orb on Dim Yellow */
+            <div className="flex-1 flex flex-col items-center justify-between px-5 py-5 bg-[#faf1cc] text-[#102a6b] overflow-hidden">
               <div className="text-center space-y-1">
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider",
-                    voicePhase === "listening" && "bg-sky-500/25 text-sky-200 border border-sky-400/40",
-                    voicePhase === "thinking" && "bg-[#facc15]/25 text-[#facc15] border border-[#facc15]/40",
-                    voicePhase === "speaking" && "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40",
-                    voicePhase === "interrupting" && "bg-rose-500/25 text-rose-200 border border-rose-400/40",
-                    voicePhase === "paused" && "bg-white/10 text-white/75 border border-white/20"
+                    "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider shadow-sm",
+                    voicePhase === "listening" && "bg-[#102a6b] text-white",
+                    voicePhase === "thinking" && "bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20",
+                    voicePhase === "speaking" && "bg-emerald-700 text-white",
+                    voicePhase === "interrupting" && "bg-rose-600 text-white",
+                    voicePhase === "paused" && "bg-[#102a6b]/10 text-[#102a6b] border border-[#102a6b]/20"
                   )}
                 >
                   <span
                     className={cn(
                       "h-2 w-2 rounded-full",
-                      voicePhase === "listening" && "bg-sky-400 animate-ping",
-                      voicePhase === "thinking" && "bg-[#facc15] animate-pulse",
-                      voicePhase === "speaking" && "bg-emerald-400 animate-pulse",
-                      voicePhase === "interrupting" && "bg-rose-400 animate-ping",
-                      voicePhase === "paused" && "bg-white/50"
+                      voicePhase === "listening" && "bg-sky-300 animate-ping",
+                      voicePhase === "thinking" && "bg-[#102a6b] animate-pulse",
+                      voicePhase === "speaking" && "bg-emerald-300 animate-pulse",
+                      voicePhase === "interrupting" && "bg-rose-200 animate-ping",
+                      voicePhase === "paused" && "bg-[#102a6b]/50"
                     )}
                   />
                   {voicePhase === "listening"
@@ -1230,12 +1230,12 @@ export const MrShubhuChatbot = () => {
               {/* Live Transcript & Spoken Caption */}
               <div className="w-full min-h-[56px] max-h-[84px] overflow-y-auto text-center px-2 space-y-1">
                 {voiceTranscript && (
-                  <p className="text-xs sm:text-sm font-medium text-sky-200 line-clamp-2">
+                  <p className="text-xs sm:text-sm font-semibold text-[#1d4ed8] line-clamp-2">
                     "{voiceTranscript}"
                   </p>
                 )}
                 {voiceCaption && (
-                  <p className="text-xs text-white/85 leading-relaxed line-clamp-3">
+                  <p className="text-xs font-medium text-[#102a6b]/85 leading-relaxed line-clamp-3">
                     {voiceCaption}
                   </p>
                 )}
@@ -1261,12 +1261,12 @@ export const MrShubhuChatbot = () => {
                       : "Resume mic"
                   }
                   className={cn(
-                    "h-12 w-12 rounded-full flex items-center justify-center transition-all shadow-lg",
+                    "h-12 w-12 rounded-full flex items-center justify-center transition-all shadow-md",
                     voicePhase === "listening"
-                      ? "bg-sky-500 text-white hover:bg-sky-400"
+                      ? "bg-[#102a6b] text-white hover:bg-[#1d4ed8]"
                       : voicePhase === "speaking"
-                      ? "bg-[#facc15] text-[#102a6b] hover:bg-yellow-400"
-                      : "bg-white/15 text-white hover:bg-white/25"
+                      ? "bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20 hover:bg-yellow-400"
+                      : "bg-[#102a6b]/15 text-[#102a6b] hover:bg-[#102a6b]/25"
                   )}
                 >
                   {voicePhase === "paused" ? (
@@ -1281,7 +1281,7 @@ export const MrShubhuChatbot = () => {
                   onClick={exitVoiceMode}
                   aria-label="End voice chat"
                   title="End voice chat"
-                  className="h-12 w-12 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-lg"
+                  className="h-12 w-12 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-md"
                 >
                   <X className="h-5 w-5" />
                 </button>

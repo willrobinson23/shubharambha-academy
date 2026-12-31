@@ -62,7 +62,7 @@ export const VoiceOrb3D = ({ phase, onInterruptComplete, className }: VoiceOrb3D
         )}
       />
 
-      <div className="relative z-10 w-full h-full rounded-full overflow-hidden shadow-2xl ring-2 ring-white/15 bg-black">
+      <div className="relative z-10 w-full h-full rounded-full overflow-hidden shadow-[0_22px_36px_-8px_rgba(16,42,107,0.42),0_8px_16px_-4px_rgba(120,85,10,0.28)] ring-2 ring-[#102a6b]/15 bg-black">
         {(Object.keys(ORB_VIDEO_SRC) as Array<Exclude<VoiceOrbPhase, "paused">>).map((key) => {
           const isInterrupt = key === "interrupting";
           const isActive = activeKey === key;
@@ -95,6 +95,16 @@ export const VoiceOrb3D = ({ phase, onInterruptComplete, className }: VoiceOrb3D
           );
         })}
       </div>
+
+      {/* Cast ground shadow on the dim yellow surface */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "absolute -bottom-3.5 left-1/2 -translate-x-1/2 h-4 w-[68%] rounded-full bg-[#715308]/30 blur-md transition-all duration-300 pointer-events-none",
+          phase === "speaking" && "w-[74%] bg-[#715308]/35",
+          phase === "paused" && "w-[60%] opacity-60"
+        )}
+      />
     </div>
   );
 };
