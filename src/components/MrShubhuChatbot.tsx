@@ -1214,7 +1214,7 @@ export const MrShubhuChatbot = () => {
                     ? "Tap to resume listening"
                     : "Tap to pause mic"
                 }
-                className="relative w-44 h-44 sm:w-48 sm:h-48 focus:outline-none cursor-pointer"
+                className="relative w-32 h-32 sm:w-36 sm:h-36 focus:outline-none cursor-pointer"
               >
                 <VoiceOrb3D
                   phase={voicePhase}
