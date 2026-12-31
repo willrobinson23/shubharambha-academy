@@ -141,6 +141,38 @@ export const MrShubhuChatbot = () => {
     }
   }, [messages, isTyping, isOpen]);
 
+  const SILENT_WAV_URI =
+    "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+  const ensureAudioElement = () => {
+    if (!activeAudioRef.current) {
+      activeAudioRef.current = new Audio();
+      activeAudioRef.current.setAttribute("playsinline", "true");
+    }
+    return activeAudioRef.current;
+  };
+
+  // Must be called synchronously inside a user tap so iOS Safari & Android Chrome allow async playback
+  const unlockMobileAudio = () => {
+    try {
+      const audio = ensureAudioElement();
+      audio.muted = true;
+      audio.src = SILENT_WAV_URI;
+      const p = audio.play();
+      if (p) {
+        p.then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = false;
+        }).catch(() => {
+          audio.muted = false;
+        });
+      }
+    } catch {
+      // Ignore unlock errors
+    }
+  };
+
   const stopShubhuAudio = () => {
     audioSessionRef.current += 1;
     if (ttsAbortRef.current) {
@@ -149,9 +181,10 @@ export const MrShubhuChatbot = () => {
     }
     if (activeAudioRef.current) {
       activeAudioRef.current.pause();
+      activeAudioRef.current.onplay = null;
       activeAudioRef.current.onended = null;
       activeAudioRef.current.onerror = null;
-      activeAudioRef.current = null;
+      activeAudioRef.current.removeAttribute("src");
     }
     if (activeAudioUrlRef.current) {
       URL.revokeObjectURL(activeAudioUrlRef.current);
@@ -182,13 +215,14 @@ export const MrShubhuChatbot = () => {
       }
       const url = URL.createObjectURL(blob);
       activeAudioUrlRef.current = url;
-      const audio = new Audio(url);
-      activeAudioRef.current = audio;
+      const audio = ensureAudioElement();
+      audio.muted = false;
+      audio.src = url;
 
       const cleanup = () => {
-        if (activeAudioRef.current === audio) {
-          activeAudioRef.current = null;
-        }
+        audio.onplay = null;
+        audio.onended = null;
+        audio.onerror = null;
         if (activeAudioUrlRef.current === url) {
           URL.revokeObjectURL(url);
           activeAudioUrlRef.current = null;
@@ -280,6 +314,10 @@ export const MrShubhuChatbot = () => {
 
   const startBargeInListener = (spokenReplyText: string, sessionId: number) => {
     if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+    // Mobile browsers switch to call-audio routing or mute speaker output if mic runs during playback
+    if (typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      return;
+    }
     const win = window as unknown as {
       SpeechRecognition?: new () => any;
       webkitSpeechRecognition?: new () => any;
@@ -409,10 +447,10 @@ export const MrShubhuChatbot = () => {
 
         const prepared = prepareFishAudio(reply.text);
         if (prepared) {
-          // Wait for the single audio file so "Speaking..." starts with zero delay
+          // Wait for the audio file so "Speaking..." and voice start together with zero delay
           await Promise.race([
             prepared.firstReady,
-            new Promise((resolve) => window.setTimeout(resolve, 4500)),
+            new Promise((resolve) => window.setTimeout(resolve, 10000)),
           ]);
         }
 
@@ -494,6 +532,7 @@ export const MrShubhuChatbot = () => {
     if (isListening) stopVoiceInput();
     stopActiveStream(true);
     stopShubhuAudio();
+    unlockMobileAudio();
     voiceSilenceCountRef.current = 0;
     voiceSessionRef.current += 1;
     voiceModeRef.current = true;
@@ -505,6 +544,7 @@ export const MrShubhuChatbot = () => {
   };
 
   const toggleVoiceModeMic = () => {
+    unlockMobileAudio();
     if (voicePhase === "speaking") {
       interruptShubhuSpeaking();
       return;

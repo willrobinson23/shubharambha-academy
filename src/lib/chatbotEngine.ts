@@ -943,7 +943,7 @@ IMPORTANT STYLE, DATE & PRIVACY RULES:
 - Always refer to Shubharambha Academy as a "school" (never call it a "campus").
 - Do not overuse emojis.${
   voiceMode
-    ? "\n- VOICE MODE: Keep your reply natural, warm, and concise (2 to 3 short spoken sentences, under 60 words). Do NOT use bullet points, markdown, or emojis."
+    ? "\n- VOICE MODE: Keep your reply natural, warm, and very concise (1 to 2 short spoken sentences, under 40 words). Do NOT use bullet points, markdown, or emojis."
     : ""
 }
 - CRITICAL DATE RULE: When asked about "upcoming", "next", "future", or "scheduled" events, ONLY mention events listed under "Upcoming Events" or "Upcoming School Calendar Events". NEVER present past/old events as upcoming! If no upcoming events are listed, clearly say there are no upcoming events scheduled right now — do NOT substitute old data.
@@ -979,7 +979,7 @@ ${settings.botName}:`;
             contents: [{ parts: [{ text: systemPrompt }] }],
             generationConfig: {
               temperature: 0.7,
-              maxOutputTokens: voiceMode ? 220 : 1024,
+              maxOutputTokens: voiceMode ? 140 : 1024,
             },
           }),
         }
