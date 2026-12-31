@@ -1,59 +1,51 @@
 import { useEffect, useRef } from "react";
-import "@google/model-viewer";
 import { cn } from "@/lib/utils";
 
-export type VoiceOrbPhase = "listening" | "thinking" | "speaking" | "paused";
+export type VoiceOrbPhase = "listening" | "thinking" | "speaking" | "interrupting" | "paused";
 
 interface VoiceOrb3DProps {
   phase: VoiceOrbPhase;
+  onInterruptComplete?: () => void;
   className?: string;
 }
 
-interface OrbViewerElement extends HTMLElement {
-  animationName?: string;
-  play?: () => void;
-  pause?: () => void;
-}
+const ORB_VIDEO_SRC: Record<Exclude<VoiceOrbPhase, "paused">, string> = {
+  listening: "/voice_orb_states/listening.mp4",
+  thinking: "/voice_orb_states/thinking.mp4",
+  speaking: "/voice_orb_states/talking.mp4",
+  interrupting: "/voice_orb_states/interrupting.mp4",
+};
 
-export const VoiceOrb3D = ({ phase, className }: VoiceOrb3DProps) => {
-  const viewerRef = useRef<OrbViewerElement | null>(null);
+export const VoiceOrb3D = ({ phase, onInterruptComplete, className }: VoiceOrb3DProps) => {
+  const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
   useEffect(() => {
-    const el = viewerRef.current;
-    if (!el) return;
+    const activeKey = phase === "paused" ? "listening" : phase;
 
-    const syncAnimation = () => {
-      el.animationName = "VoiceOrbWeb";
-      if (phase === "paused") {
-        el.pause?.();
+    for (const [key, vid] of Object.entries(videoRefs.current)) {
+      if (!vid) continue;
+      if (key === activeKey) {
+        if (phase === "paused") {
+          vid.pause();
+        } else {
+          if (key === "interrupting") {
+            vid.currentTime = 0;
+          }
+          vid.play().catch(() => {});
+        }
       } else {
-        el.play?.();
+        vid.pause();
       }
-    };
-
-    syncAnimation();
-    el.addEventListener("load", syncAnimation);
-    return () => {
-      el.removeEventListener("load", syncAnimation);
-    };
+    }
   }, [phase]);
 
-  const rotationSpeed =
-    phase === "thinking"
-      ? "130deg"
-      : phase === "speaking"
-      ? "75deg"
-      : phase === "listening"
-      ? "35deg"
-      : "0deg";
+  const activeKey = phase === "paused" ? "listening" : phase;
 
   return (
     <div
       className={cn(
         "relative flex items-center justify-center transition-transform duration-300 select-none",
-        phase === "speaking" && "scale-105",
-        phase === "listening" && "scale-100",
-        phase === "paused" && "scale-95 opacity-75",
+        phase === "paused" && "scale-95 opacity-70",
         className
       )}
     >
@@ -61,37 +53,48 @@ export const VoiceOrb3D = ({ phase, className }: VoiceOrb3DProps) => {
       <div
         aria-hidden="true"
         className={cn(
-          "absolute inset-4 rounded-full blur-2xl transition-all duration-500 pointer-events-none",
+          "absolute inset-3 rounded-full blur-2xl transition-all duration-500 pointer-events-none",
           phase === "listening" && "bg-sky-400/30 animate-pulse",
           phase === "thinking" && "bg-[#facc15]/35 animate-pulse",
-          phase === "speaking" && "bg-[#1d4ed8]/40 animate-ping",
+          phase === "speaking" && "bg-emerald-400/35 animate-pulse",
+          phase === "interrupting" && "bg-rose-400/35 animate-ping",
           phase === "paused" && "bg-slate-400/15"
         )}
       />
 
-      <model-viewer
-        ref={viewerRef as React.RefObject<HTMLElement>}
-        src="/voice_orb.glb"
-        alt="Mr. Shubhu Voice Orb"
-        loading="eager"
-        reveal="auto"
-        animation-name="VoiceOrbWeb"
-        autoplay
-        auto-rotate={phase !== "paused"}
-        rotation-per-second={rotationSpeed}
-        camera-orbit="0deg 75deg auto"
-        environment-image="neutral"
-        interaction-prompt="none"
-        shadow-intensity="0.3"
-        style={{
-          display: "block",
-          width: "100%",
-          height: "100%",
-          maxWidth: "100%",
-          backgroundColor: "transparent",
-        }}
-        className="pointer-events-none relative z-10"
-      />
+      <div className="relative z-10 w-full h-full rounded-full overflow-hidden shadow-2xl ring-2 ring-white/15 bg-black">
+        {(Object.keys(ORB_VIDEO_SRC) as Array<Exclude<VoiceOrbPhase, "paused">>).map((key) => {
+          const isInterrupt = key === "interrupting";
+          const isActive = activeKey === key;
+          return (
+            <video
+              key={key}
+              ref={(el) => {
+                videoRefs.current[key] = el;
+              }}
+              src={ORB_VIDEO_SRC[key]}
+              preload="auto"
+              autoPlay={isActive && phase !== "paused"}
+              loop={!isInterrupt}
+              muted
+              playsInline
+              onEnded={
+                isInterrupt
+                  ? () => {
+                      if (phase === "interrupting") {
+                        onInterruptComplete?.();
+                      }
+                    }
+                  : undefined
+              }
+              className={cn(
+                "absolute inset-0 w-full h-full object-cover transition-opacity duration-150 pointer-events-none",
+                isActive ? "opacity-100" : "opacity-0"
+              )}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 };

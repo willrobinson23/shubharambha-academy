@@ -268,6 +268,75 @@ export const MrShubhuChatbot = () => {
     setStageAnim("Idle");
   };
 
+  const interruptShubhuSpeaking = () => {
+    stopVoiceModeRecognition();
+    stopShubhuAudio();
+    voiceSessionRef.current += 1;
+    voiceSilenceCountRef.current = 0;
+    setStageAnim("Idle");
+    setVoicePhase("interrupting");
+    setVoiceCaption("Listening...");
+  };
+
+  const startBargeInListener = (spokenReplyText: string, sessionId: number) => {
+    if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+    const win = window as unknown as {
+      SpeechRecognition?: new () => any;
+      webkitSpeechRecognition?: new () => any;
+    };
+    const SpeechRecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) return;
+
+    stopVoiceModeRecognition();
+
+    const normalizedReply = spokenReplyText
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const interruptKeywords = ["stop", "wait", "hey", "shubhu", "hold", "excuse", "quiet"];
+
+    try {
+      const bargeRec = new SpeechRecognitionCtor();
+      bargeRec.lang = "en-US";
+      bargeRec.interimResults = true;
+      bargeRec.continuous = true;
+      bargeRec.maxAlternatives = 1;
+      voiceRecognitionRef.current = bargeRec;
+
+      bargeRec.onresult = (event: any) => {
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+        let combined = "";
+        for (let i = event.resultIndex || 0; i < event.results.length; i += 1) {
+          combined += event.results[i][0]?.transcript || "";
+        }
+        const normalizedUser = combined
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        if (!normalizedUser) return;
+        const userWords = normalizedUser.split(" ").filter((w) => w.length >= 2);
+        const hasKeyword = interruptKeywords.some((kw) => userWords.includes(kw));
+        const isEcho = normalizedReply.includes(normalizedUser);
+
+        if (hasKeyword || (userWords.length >= 2 && !isEcho)) {
+          interruptShubhuSpeaking();
+        }
+      };
+
+      bargeRec.onerror = () => {
+        // Ignore barge-in errors so playback continues smoothly
+      };
+
+      bargeRec.start();
+    } catch {
+      // Ignore if browser blocks concurrent recognition
+    }
+  };
+
   const startVoiceModeTurn = () => {
     if (!voiceModeRef.current) return;
 
@@ -352,12 +421,14 @@ export const MrShubhuChatbot = () => {
         setVoicePhase("speaking");
         setVoiceCaption(reply.text.replace(/\*\*(.*?)\*\*/g, "$1"));
         playStageAnimation("Talk");
+        startBargeInListener(reply.text, sessionId);
 
         if (prepared) {
           await prepared.playAll();
         }
 
         if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+        stopVoiceModeRecognition();
         setStageAnim("Idle");
         startVoiceModeTurn();
       };
@@ -435,11 +506,10 @@ export const MrShubhuChatbot = () => {
 
   const toggleVoiceModeMic = () => {
     if (voicePhase === "speaking") {
-      // Interrupt Shubhu and start listening immediately
-      stopShubhuAudio();
-      voiceSessionRef.current += 1;
-      voiceSilenceCountRef.current = 0;
-      startVoiceModeTurn();
+      interruptShubhuSpeaking();
+      return;
+    }
+    if (voicePhase === "interrupting") {
       return;
     }
     if (voicePhase === "paused") {
@@ -1101,6 +1171,7 @@ export const MrShubhuChatbot = () => {
                     voicePhase === "listening" && "bg-sky-500/25 text-sky-200 border border-sky-400/40",
                     voicePhase === "thinking" && "bg-[#facc15]/25 text-[#facc15] border border-[#facc15]/40",
                     voicePhase === "speaking" && "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40",
+                    voicePhase === "interrupting" && "bg-rose-500/25 text-rose-200 border border-rose-400/40",
                     voicePhase === "paused" && "bg-white/10 text-white/75 border border-white/20"
                   )}
                 >
@@ -1110,6 +1181,7 @@ export const MrShubhuChatbot = () => {
                       voicePhase === "listening" && "bg-sky-400 animate-ping",
                       voicePhase === "thinking" && "bg-[#facc15] animate-pulse",
                       voicePhase === "speaking" && "bg-emerald-400 animate-pulse",
+                      voicePhase === "interrupting" && "bg-rose-400 animate-ping",
                       voicePhase === "paused" && "bg-white/50"
                     )}
                   />
@@ -1119,6 +1191,8 @@ export const MrShubhuChatbot = () => {
                     ? "Thinking..."
                     : voicePhase === "speaking"
                     ? "Speaking..."
+                    : voicePhase === "interrupting"
+                    ? "Interrupting..."
                     : "Paused"}
                 </span>
               </div>
@@ -1136,14 +1210,22 @@ export const MrShubhuChatbot = () => {
                 }
                 title={
                   voicePhase === "speaking"
-                    ? "Tap to interrupt and speak"
+                    ? "Tap or speak to interrupt"
                     : voicePhase === "paused"
                     ? "Tap to resume listening"
                     : "Tap to pause mic"
                 }
                 className="relative w-44 h-44 sm:w-48 sm:h-48 focus:outline-none cursor-pointer"
               >
-                <VoiceOrb3D phase={voicePhase} className="w-full h-full" />
+                <VoiceOrb3D
+                  phase={voicePhase}
+                  onInterruptComplete={() => {
+                    if (voiceModeRef.current) {
+                      startVoiceModeTurn();
+                    }
+                  }}
+                  className="w-full h-full"
+                />
               </button>
 
               {/* Live Transcript & Spoken Caption */}
