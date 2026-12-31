@@ -113,8 +113,8 @@ export const MrShubhuChatbot = () => {
   const voiceSessionRef = useRef(0);
   const voiceSilenceCountRef = useRef(0);
   const messagesRef = useRef<ChatMessage[]>([]);
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
-  const activeAudioUrlRef = useRef<string | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
   const audioSessionRef = useRef(0);
 
@@ -141,53 +141,30 @@ export const MrShubhuChatbot = () => {
     }
   }, [messages, isTyping, isOpen]);
 
-  const SILENT_WAV_URI =
-    "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-
-  const ensureAudioElement = () => {
-    return activeAudioRef.current;
+  const getAudioContext = (): AudioContext | null => {
+    if (typeof window === "undefined") return null;
+    if (!audioCtxRef.current) {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctx) {
+        audioCtxRef.current = new Ctx();
+      }
+    }
+    return audioCtxRef.current;
   };
 
-  // Must be called synchronously inside a user tap so iOS Safari & Android Chrome allow async playback,
-  // and resolves after releasing audio focus so SpeechRecognition.start() never collides on mobile.
-  const unlockMobileAudio = (): Promise<void> =>
-    new Promise((resolve) => {
-      const audio = ensureAudioElement();
-      if (!audio) {
-        resolve();
-        return;
+  // Resumes Web Audio synchronously inside a user tap — works reliably on iOS Safari without colliding with mic focus
+  const unlockAudioContext = () => {
+    try {
+      const ctx = getAudioContext();
+      if (ctx && ctx.state === "suspended") {
+        void ctx.resume();
       }
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        audio.muted = false;
-        resolve();
-      };
-      const fallback = window.setTimeout(finish, 180);
-      try {
-        audio.muted = true;
-        audio.src = SILENT_WAV_URI;
-        const p = audio.play();
-        if (p) {
-          p.then(() => {
-            audio.pause();
-            audio.currentTime = 0;
-            window.clearTimeout(fallback);
-            window.setTimeout(finish, 60);
-          }).catch(() => {
-            window.clearTimeout(fallback);
-            finish();
-          });
-        } else {
-          window.clearTimeout(fallback);
-          finish();
-        }
-      } catch {
-        window.clearTimeout(fallback);
-        finish();
-      }
-    });
+    } catch {
+      // Ignore unlock errors
+    }
+  };
 
   const stopShubhuAudio = () => {
     audioSessionRef.current += 1;
@@ -195,19 +172,22 @@ export const MrShubhuChatbot = () => {
       ttsAbortRef.current.abort();
       ttsAbortRef.current = null;
     }
-    if (activeAudioRef.current) {
-      activeAudioRef.current.pause();
-      activeAudioRef.current.onplay = null;
-      activeAudioRef.current.onended = null;
-      activeAudioRef.current.onerror = null;
-    }
-    if (activeAudioUrlRef.current) {
-      URL.revokeObjectURL(activeAudioUrlRef.current);
-      activeAudioUrlRef.current = null;
+    if (activeSourceRef.current) {
+      try {
+        activeSourceRef.current.onended = null;
+        activeSourceRef.current.stop();
+        activeSourceRef.current.disconnect();
+      } catch {
+        // Ignore already-stopped source
+      }
+      activeSourceRef.current = null;
     }
   };
 
-  const fetchTtsBlob = async (text: string, signal: AbortSignal): Promise<Blob | null> => {
+  const fetchTtsBuffer = async (
+    text: string,
+    signal: AbortSignal
+  ): Promise<AudioBuffer | null> => {
     try {
       const res = await fetch("/.netlify/functions/shubhu-tts", {
         method: "POST",
@@ -216,66 +196,64 @@ export const MrShubhuChatbot = () => {
         body: JSON.stringify({ text }),
       });
       if (!res.ok) return null;
-      return await res.blob();
+      const arrayBuf = await res.arrayBuffer();
+      const ctx = getAudioContext();
+      if (!ctx) return null;
+      if (ctx.state === "suspended") {
+        await ctx.resume().catch(() => {});
+      }
+      return await ctx.decodeAudioData(arrayBuf.slice(0));
     } catch {
       return null;
     }
   };
 
-  const playBlobOnce = (blob: Blob, sessionId: number): Promise<void> =>
+  const playAudioBufferOnce = (buffer: AudioBuffer, sessionId: number): Promise<void> =>
     new Promise((resolve) => {
       if (audioSessionRef.current !== sessionId) {
         resolve();
         return;
       }
-      const audio = ensureAudioElement();
-      if (!audio) {
+      const ctx = getAudioContext();
+      if (!ctx) {
         resolve();
         return;
       }
-      const url = URL.createObjectURL(blob);
-      activeAudioUrlRef.current = url;
-      audio.muted = false;
-      audio.src = url;
-      audio.load();
 
-      const cleanup = () => {
-        audio.onplay = null;
-        audio.onended = null;
-        audio.onerror = null;
-        if (activeAudioUrlRef.current === url) {
-          URL.revokeObjectURL(url);
-          activeAudioUrlRef.current = null;
-        } else {
-          URL.revokeObjectURL(url);
-        }
-        resolve();
-      };
-
-      audio.onplay = () => {
-        if (audioSessionRef.current === sessionId) {
-          playStageAnimation("Talk");
-        }
-      };
-      audio.onended = cleanup;
-      audio.onerror = cleanup;
-
-      const startPlayback = () => {
+      const startSource = async () => {
         if (audioSessionRef.current !== sessionId) {
-          cleanup();
+          resolve();
           return;
         }
-        audio.play().catch(cleanup);
+        try {
+          if (ctx.state === "suspended") {
+            await ctx.resume();
+          }
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          activeSourceRef.current = source;
+
+          source.onended = () => {
+            if (activeSourceRef.current === source) {
+              activeSourceRef.current = null;
+            }
+            try {
+              source.disconnect();
+            } catch {
+              // ignore
+            }
+            resolve();
+          };
+
+          playStageAnimation("Talk");
+          source.start(0);
+        } catch {
+          resolve();
+        }
       };
 
-      // Brief delay on mobile lets OS switch from mic recording back to media speaker routing
-      const isMobile =
-        typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      if (isMobile) {
-        window.setTimeout(startPlayback, 220);
-      } else {
-        startPlayback();
-      }
+      void startSource();
     });
 
   const prepareFishAudio = (rawText: string) => {
@@ -288,17 +266,17 @@ export const MrShubhuChatbot = () => {
     ttsAbortRef.current = controller;
 
     // Single request for the entire reply prevents mid-sentence pauses and voice/pitch shifts
-    const blobPromise = fetchTtsBlob(clean, controller.signal);
+    const bufferPromise = fetchTtsBuffer(clean, controller.signal);
 
     return {
-      firstReady: blobPromise,
+      firstReady: bufferPromise,
       playAll: async () => {
         try {
-          const blob = await blobPromise;
-          if (!blob || audioSessionRef.current !== sessionId || controller.signal.aborted) {
+          const buffer = await bufferPromise;
+          if (!buffer || audioSessionRef.current !== sessionId || controller.signal.aborted) {
             return;
           }
-          await playBlobOnce(blob, sessionId);
+          await playAudioBufferOnce(buffer, sessionId);
         } finally {
           if (ttsAbortRef.current === controller) {
             ttsAbortRef.current = null;
@@ -532,12 +510,15 @@ export const MrShubhuChatbot = () => {
         if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
         if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
           setVoicePhase("paused");
-          setVoiceCaption("Microphone permission is blocked. Allow mic access and tap to resume.");
+          setVoiceCaption("Microphone permission is blocked. Allow mic access in Safari settings and tap to resume.");
           toast({
             title: "Microphone permission blocked",
             description: "Please allow microphone access in your browser for Voice-to-Voice chat.",
             variant: "destructive",
           });
+        } else if (event?.error === "audio-capture") {
+          setVoicePhase("paused");
+          setVoiceCaption("No microphone detected or mic is busy. Tap the orb to retry.");
         } else if (event?.error === "no-speech") {
           voiceSilenceCountRef.current += 1;
           if (voiceSilenceCountRef.current >= 3) {
@@ -573,22 +554,20 @@ export const MrShubhuChatbot = () => {
     if (isListening) stopVoiceInput();
     stopActiveStream(true);
     stopShubhuAudio();
+    unlockAudioContext();
     voiceSilenceCountRef.current = 0;
     voiceSessionRef.current += 1;
-    const sessionId = voiceSessionRef.current;
     voiceModeRef.current = true;
     setVoiceModeOpen(true);
     setVoiceTranscript("");
     setVoiceCaption(`Speak naturally — ${settings.botName} will listen and reply out loud.`);
     fetch("/.netlify/functions/shubhu-tts", { method: "OPTIONS" }).catch(() => {});
-    void unlockMobileAudio().then(() => {
-      if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
-        startVoiceModeTurn();
-      }
-    });
+    // Call synchronously inside user tap so iOS Safari grants microphone gesture
+    startVoiceModeTurn();
   };
 
   const toggleVoiceModeMic = () => {
+    unlockAudioContext();
     if (voicePhase === "speaking") {
       interruptShubhuSpeaking();
       return;
@@ -599,12 +578,7 @@ export const MrShubhuChatbot = () => {
     if (voicePhase === "paused") {
       voiceSilenceCountRef.current = 0;
       voiceSessionRef.current += 1;
-      const sessionId = voiceSessionRef.current;
-      void unlockMobileAudio().then(() => {
-        if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
-          startVoiceModeTurn();
-        }
-      });
+      startVoiceModeTurn();
       return;
     }
     if (voicePhase === "listening") {
@@ -1665,9 +1639,6 @@ export const MrShubhuChatbot = () => {
           </div>
         </div>
       )}
-
-      {/* Persistent DOM audio element for reliable mobile iOS/Android playback */}
-      <audio ref={activeAudioRef} playsInline className="hidden" />
 
       {/* 3D Animated Robot Mascot Launcher */}
       <ShubhuRobotMascot

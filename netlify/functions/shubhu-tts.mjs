@@ -57,6 +57,7 @@ export async function handler(event) {
   }
 
   try {
+    const taggedText = `[pitch up] [cheerful] ${text}`;
     const res = await fetch("https://api.fish.audio/v1/tts", {
       method: "POST",
       headers: {
@@ -65,7 +66,7 @@ export async function handler(event) {
         model,
       },
       body: JSON.stringify({
-        text,
+        text: taggedText,
         reference_id: referenceId,
         format: "mp3",
         mp3_bitrate: 128,
