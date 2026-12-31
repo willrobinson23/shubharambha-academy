@@ -70,6 +70,9 @@ export async function handler(event) {
         format: "mp3",
         mp3_bitrate: 64,
         latency: "balanced",
+        temperature: 0.35,
+        top_p: 0.7,
+        normalize: true,
       }),
     });
 

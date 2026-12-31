@@ -908,8 +908,10 @@ export async function askMrShubhuWithOptionalAI(
   query: string,
   history: Array<{ sender: "bot" | "user"; text: string }>,
   settings: ChatbotSettings,
-  knowledge: SchoolKnowledgeSnapshot
+  knowledge: SchoolKnowledgeSnapshot,
+  options?: { voiceMode?: boolean }
 ): Promise<BotReply> {
+  const voiceMode = Boolean(options?.voiceMode);
   const localReply = generateMrShubhuReply(query, settings, knowledge);
   const apiKey =
     settings.geminiApiKey?.trim() ||
@@ -939,7 +941,11 @@ IMPORTANT STYLE, DATE & PRIVACY RULES:
 - Do NOT start your replies with "Namaste", "Hello", "Hi", or introduce yourself again when answering questions. Jump straight into a helpful, direct, natural answer!
 - Only say hello if the visitor literally just greeted you.
 - Always refer to Shubharambha Academy as a "school" (never call it a "campus").
-- Do not overuse emojis.
+- Do not overuse emojis.${
+  voiceMode
+    ? "\n- VOICE MODE: Keep your reply natural, warm, and concise (2 to 3 short spoken sentences, under 60 words). Do NOT use bullet points, markdown, or emojis."
+    : ""
+}
 - CRITICAL DATE RULE: When asked about "upcoming", "next", "future", or "scheduled" events, ONLY mention events listed under "Upcoming Events" or "Upcoming School Calendar Events". NEVER present past/old events as upcoming! If no upcoming events are listed, clearly say there are no upcoming events scheduled right now — do NOT substitute old data.
 - STRICT PRIVACY: NEVER reveal or discuss private student data, guardian data, attendance, individual marks/results, or personal contact/ID details (phones, emails, addresses, citizenship, blood groups, DOB) of students, guardians, or individual staff. Only share the school's official contact info and public teacher/staff names, posts, classes, subjects, and calendar dates provided below.
 You can answer BOTH:
@@ -973,7 +979,7 @@ ${settings.botName}:`;
             contents: [{ parts: [{ text: systemPrompt }] }],
             generationConfig: {
               temperature: 0.7,
-              maxOutputTokens: 1024,
+              maxOutputTokens: voiceMode ? 220 : 1024,
             },
           }),
         }

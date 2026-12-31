@@ -68,9 +68,9 @@ function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-// Strips markdown & symbols so Fish Audio speaks replies naturally
+// Strips markdown & symbols and trims at a clean sentence boundary for single-request Fish Audio TTS
 function cleanTextForSpeech(raw: string): string {
-  return raw
+  const cleaned = raw
     .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/\*(.*?)\*/g, "$1")
     .replace(/https?:\/\/\S+/g, "")
@@ -79,32 +79,11 @@ function cleanTextForSpeech(raw: string): string {
     .replace(/\n+/g, ". ")
     .replace(/\s{2,}/g, " ")
     .trim();
-}
 
-// Splits text so the first sentence is short (fast start) and subsequent chunks pipeline cleanly
-function splitIntoSpeechChunks(text: string): string[] {
-  const sentences = text
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  if (sentences.length <= 1) return [text];
-
-  const chunks: string[] = [];
-  let current = "";
-  for (const sentence of sentences) {
-    const maxLen = chunks.length === 0 ? 120 : 260;
-    if (!current) {
-      current = sentence;
-    } else if ((current + " " + sentence).length <= maxLen) {
-      current = `${current} ${sentence}`;
-    } else {
-      chunks.push(current);
-      current = sentence;
-    }
-  }
-  if (current) chunks.push(current);
-  return chunks.length > 0 ? chunks : [text];
+  if (cleaned.length <= 450) return cleaned;
+  const slice = cleaned.slice(0, 450);
+  const lastStop = Math.max(slice.lastIndexOf("."), slice.lastIndexOf("!"), slice.lastIndexOf("?"));
+  return (lastStop > 120 ? slice.slice(0, lastStop + 1) : slice).trim();
 }
 
 export const MrShubhuChatbot = () => {
@@ -239,21 +218,18 @@ export const MrShubhuChatbot = () => {
     const controller = new AbortController();
     ttsAbortRef.current = controller;
 
-    const chunks = splitIntoSpeechChunks(clean);
-    const chunkPromises = chunks.map((chunk) => fetchTtsBlob(chunk, controller.signal));
+    // Single request for the entire reply prevents mid-sentence pauses and voice/pitch shifts
+    const blobPromise = fetchTtsBlob(clean, controller.signal);
 
     return {
-      firstReady: chunkPromises[0],
+      firstReady: blobPromise,
       playAll: async () => {
         try {
-          for (const blobPromise of chunkPromises) {
-            if (audioSessionRef.current !== sessionId || controller.signal.aborted) break;
-            const blob = await blobPromise;
-            if (!blob || audioSessionRef.current !== sessionId || controller.signal.aborted) {
-              continue;
-            }
-            await playBlobOnce(blob, sessionId);
+          const blob = await blobPromise;
+          if (!blob || audioSessionRef.current !== sessionId || controller.signal.aborted) {
+            return;
           }
+          await playBlobOnce(blob, sessionId);
         } finally {
           if (ttsAbortRef.current === controller) {
             ttsAbortRef.current = null;
@@ -347,7 +323,8 @@ export const MrShubhuChatbot = () => {
           spoken,
           nextHistory.map((m) => ({ sender: m.sender, text: m.text })),
           settings,
-          knowledge
+          knowledge,
+          { voiceMode: true }
         );
 
         if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
@@ -363,10 +340,10 @@ export const MrShubhuChatbot = () => {
 
         const prepared = prepareFishAudio(reply.text);
         if (prepared) {
-          // Wait briefly for the first sentence audio so caption & speech start together
+          // Wait for the single audio file so "Speaking..." starts with zero delay
           await Promise.race([
             prepared.firstReady,
-            new Promise((resolve) => window.setTimeout(resolve, 2200)),
+            new Promise((resolve) => window.setTimeout(resolve, 4500)),
           ]);
         }
 
