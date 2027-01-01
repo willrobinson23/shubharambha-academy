@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PublicLayout } from "@/components/PublicLayout";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { PageCTABanner } from "@/components/PageCTABanner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -425,6 +426,15 @@ const About = () => {
           </div>
         </div>
       </section>
+
+      <PageCTABanner
+        title="Discover Our Academic Programs & Admissions"
+        subtitle="Explore Nursery to Class 10 (+2 rolling out soon) or talk directly with our admissions office."
+        primaryLabel="Apply for Admission"
+        primaryTo="/admission"
+        secondaryLabel="Explore Academics"
+        secondaryTo="/academics"
+      />
     </PublicLayout>
   );
 };

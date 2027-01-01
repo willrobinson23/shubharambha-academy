@@ -792,6 +792,16 @@ export const MrShubhuChatbot = () => {
     fetch("/.netlify/functions/shubhu-tts", { method: "OPTIONS" }).catch(() => {});
   };
 
+  useEffect(() => {
+    const onOpenEvent = () => {
+      handleOpenChat();
+    };
+    window.addEventListener("open-shubhu-chat", onOpenEvent);
+    return () => {
+      window.removeEventListener("open-shubhu-chat", onOpenEvent);
+    };
+  }, []);
+
   const pushBotMessage = (msg: Omit<ChatMessage, "id" | "sender">) => {
     stopActiveStream(true);
     const fullText = msg.text;

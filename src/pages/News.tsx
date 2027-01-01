@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { GalleryLightbox, type LightboxPhoto } from "@/components/GalleryLightbox";
+import { PageCTABanner } from "@/components/PageCTABanner";
 import { useGalleryAlbums } from "@/hooks/useGalleryAlbums";
 import { ArrowRight, Calendar, Images } from "lucide-react";
 import { format } from "date-fns";
@@ -189,6 +190,15 @@ const News = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      <PageCTABanner
+        title="Stay Connected With Shubharambha Academy"
+        subtitle="Have questions about announcements or admissions? Apply online or ask Mr. Shubhu directly."
+        primaryLabel="Apply for Admission"
+        primaryTo="/admission"
+        secondaryLabel="Contact School"
+        secondaryTo="/contact"
+      />
     </PublicLayout>
   );
 };

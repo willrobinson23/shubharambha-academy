@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { GalleryLightbox, type LightboxPhoto } from "@/components/GalleryLightbox";
+import { PageCTABanner } from "@/components/PageCTABanner";
 import { useGalleryAlbums } from "@/hooks/useGalleryAlbums";
 import { ArrowRight, Calendar, Images } from "lucide-react";
 import { format } from "date-fns";
@@ -189,6 +190,15 @@ const Events = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      <PageCTABanner
+        title="Join Our Next School Event"
+        subtitle="Explore our school photo gallery or start your child's admission application for 2083 B.S."
+        primaryLabel="Apply for Admission"
+        primaryTo="/admission"
+        secondaryLabel="Browse Photo Gallery"
+        secondaryTo="/gallery"
+      />
     </PublicLayout>
   );
 };

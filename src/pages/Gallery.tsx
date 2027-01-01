@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { GalleryLightbox, type LightboxPhoto } from "@/components/GalleryLightbox";
+import { PageCTABanner } from "@/components/PageCTABanner";
 import { useGalleryAlbums } from "@/hooks/useGalleryAlbums";
 import { getAlbumCover } from "@/lib/galleryAlbums";
 import { ArrowLeft, Calendar, FolderOpen, ImageIcon, Images, Newspaper } from "lucide-react";
@@ -381,6 +382,15 @@ const Gallery = () => {
         activeIndex={lightboxIndex}
         onClose={() => setLightboxIndex(null)}
         onChangeIndex={setLightboxIndex}
+      />
+
+      <PageCTABanner
+        title="Experience Life at Shubharambha Academy"
+        subtitle="See our latest school events or start your child's admission application online."
+        primaryLabel="Apply for Admission"
+        primaryTo="/admission"
+        secondaryLabel="View School Events"
+        secondaryTo="/events"
       />
     </PublicLayout>
   );

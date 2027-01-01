@@ -1,13 +1,15 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicLayout } from "@/components/PublicLayout";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { openShubhuChat } from "@/components/PageCTABanner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { MapPin, Phone, Mail, Clock, Send } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, Send, Bot, ExternalLink, GraduationCap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const Contact = () => {
@@ -83,22 +85,77 @@ const Contact = () => {
                   <CardContent className="p-6">
                     <h3 className="text-lg font-display font-semibold mb-4">Contact Information</h3>
                     <div className="space-y-4">
-                      {[
-                        { icon: MapPin, label: "Address", value: "Ratnanagar-10, Harihar Tole, Chitwan, Nepal" },
-                        { icon: Phone, label: "Phone", value: "+977 9855066668 / 9855077668" },
-                        { icon: Mail, label: "Email", value: "academyshubharambha52@gmail.com" },
-                        { icon: Clock, label: "Office Hours", value: "Sun-Fri: 10:00 AM - 4:00 PM" },
-                      ].map(c => (
-                        <div key={c.label} className="flex items-start gap-3">
-                          <div className="h-10 w-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
-                            <c.icon className="h-5 w-5 text-primary" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium">{c.label}</p>
-                            <p className="text-sm text-muted-foreground">{c.value}</p>
-                          </div>
+                      <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <MapPin className="h-5 w-5 text-primary" />
                         </div>
-                      ))}
+                        <div>
+                          <p className="text-sm font-medium">Address</p>
+                          <p className="text-sm text-muted-foreground">Ratnanagar-10, Harihar Tole, Chitwan, Nepal</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Phone className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">Phone</p>
+                          <a href="tel:+9779855066668" className="text-sm text-primary hover:underline block">
+                            +977 9855066668
+                          </a>
+                          <a href="tel:+9779855077668" className="text-sm text-primary hover:underline block">
+                            +977 9855077668
+                          </a>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Mail className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">Email</p>
+                          <a
+                            href="mailto:academyshubharambha52@gmail.com"
+                            className="text-sm text-primary hover:underline break-all"
+                          >
+                            academyshubharambha52@gmail.com
+                          </a>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <div className="h-10 w-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Clock className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium">Office Hours</p>
+                          <p className="text-sm text-muted-foreground">Sun-Fri: 10:00 AM - 4:00 PM</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t flex flex-wrap gap-2">
+                      <a href="tel:+9779855066668">
+                        <Button size="sm" className="gap-1.5">
+                          <Phone className="h-3.5 w-3.5" /> Call Now
+                        </Button>
+                      </a>
+                      <a
+                        href="https://maps.google.com/?q=27.625928,84.5016077"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Button size="sm" variant="outline" className="gap-1.5">
+                          <ExternalLink className="h-3.5 w-3.5" /> Google Maps
+                        </Button>
+                      </a>
+                      <Link to="/admission">
+                        <Button size="sm" variant="outline" className="gap-1.5">
+                          <GraduationCap className="h-3.5 w-3.5" /> Apply Now
+                        </Button>
+                      </Link>
+                      <Button size="sm" variant="secondary" onClick={openShubhuChat} className="gap-1.5">
+                        <Bot className="h-3.5 w-3.5" /> Ask Mr. Shubhu
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>
