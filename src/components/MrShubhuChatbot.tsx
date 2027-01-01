@@ -68,6 +68,46 @@ function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+const SCHOOL_PHONETIC_TERMS = [
+  "shubharambha",
+  "shubhu",
+  "ratnanagar",
+  "chitwan",
+  "dilip",
+  "pashupati",
+  "anurodh",
+  "admission",
+  "teacher",
+  "class",
+  "science",
+  "event",
+  "news",
+];
+
+function normalizeSpokenTranscript(raw: string): string {
+  return raw
+    .replace(/\b(subha\s*rambha|subharambha|subharamba|shubharamba|subaramba)\b/gi, "Shubharambha")
+    .replace(/\b(shubu|subu|subhu|shuvu|shobhu)\b/gi, "Shubhu")
+    .replace(/\b(dilip\s*sar|philip\s*sir)\b/gi, "Dilip sir")
+    .replace(/\b(ratna\s*nagar)\b/gi, "Ratnanagar")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function pickBestSpeechAlternative(result: any): string {
+  if (!result || result.length === 0) return "";
+  let best = result[0]?.transcript || "";
+  for (let j = 0; j < result.length; j += 1) {
+    const candidate = String(result[j]?.transcript || "");
+    const lower = candidate.toLowerCase();
+    if (SCHOOL_PHONETIC_TERMS.some((term) => lower.includes(term))) {
+      best = candidate;
+      break;
+    }
+  }
+  return best;
+}
+
 // Strips markdown & symbols and trims at a clean sentence boundary for single-request Fish Audio TTS
 function cleanTextForSpeech(raw: string): string {
   const cleaned = raw
@@ -108,6 +148,7 @@ export const MrShubhuChatbot = () => {
   const voiceCaptionEndRef = useRef<HTMLDivElement>(null);
   const streamTimerRef = useRef<number | null>(null);
   const voiceCaptionTimerRef = useRef<number | null>(null);
+  const voiceEndDebounceRef = useRef<number | null>(null);
   const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -341,6 +382,10 @@ export const MrShubhuChatbot = () => {
   };
 
   const stopVoiceModeRecognition = () => {
+    if (voiceEndDebounceRef.current !== null) {
+      window.clearTimeout(voiceEndDebounceRef.current);
+      voiceEndDebounceRef.current = null;
+    }
     if (voiceRecognitionRef.current) {
       try {
         voiceRecognitionRef.current.onresult = null;
@@ -402,10 +447,10 @@ export const MrShubhuChatbot = () => {
 
     try {
       const recognition = new SpeechRecognitionCtor();
-      recognition.lang = "en-US";
+      recognition.lang = "en-IN";
       recognition.interimResults = true;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
+      recognition.continuous = true;
+      recognition.maxAlternatives = 3;
       voiceRecognitionRef.current = recognition;
 
       let latestTranscript = "";
@@ -489,13 +534,24 @@ export const MrShubhuChatbot = () => {
         let hasFinal = false;
         for (let i = 0; i < event.results.length; i += 1) {
           const res = event.results[i];
-          combined += res[0]?.transcript || "";
+          combined += pickBestSpeechAlternative(res);
           if (res.isFinal) hasFinal = true;
         }
-        latestTranscript = combined.trim();
+        latestTranscript = normalizeSpokenTranscript(combined);
         setVoiceTranscript(latestTranscript);
-        if (hasFinal && latestTranscript) {
-          void handleSpokenQuery(latestTranscript);
+
+        // Wait for a natural 1.4s pause after speaking before submitting so mid-sentence pauses aren't cut off
+        if (voiceEndDebounceRef.current !== null) {
+          window.clearTimeout(voiceEndDebounceRef.current);
+          voiceEndDebounceRef.current = null;
+        }
+        if (latestTranscript) {
+          const waitMs = hasFinal ? 1350 : 2100;
+          voiceEndDebounceRef.current = window.setTimeout(() => {
+            if (!submitted && voiceModeRef.current && voiceSessionRef.current === sessionId && latestTranscript) {
+              void handleSpokenQuery(latestTranscript);
+            }
+          }, waitMs);
         }
       };
 
@@ -650,10 +706,10 @@ export const MrShubhuChatbot = () => {
 
     try {
       const recognition = new SpeechRecognitionCtor();
-      recognition.lang = "en-US";
+      recognition.lang = "en-IN";
       recognition.interimResults = true;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
+      recognition.continuous = true;
+      recognition.maxAlternatives = 3;
 
       const baseInput = input.trim();
 
@@ -664,9 +720,10 @@ export const MrShubhuChatbot = () => {
       recognition.onresult = (event: any) => {
         let transcript = "";
         for (let i = 0; i < event.results.length; i += 1) {
-          transcript += event.results[i][0]?.transcript || "";
+          transcript += pickBestSpeechAlternative(event.results[i]);
         }
-        const combined = baseInput ? `${baseInput} ${transcript}`.trim() : transcript.trim();
+        const normalized = normalizeSpokenTranscript(transcript);
+        const combined = baseInput ? `${baseInput} ${normalized}`.trim() : normalized;
         setInput(combined);
       };
 
