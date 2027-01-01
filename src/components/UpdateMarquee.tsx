@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { format, isValid, parseISO } from "date-fns";
 import {
@@ -6,9 +6,7 @@ import {
   Calendar,
   Megaphone,
   Newspaper,
-  Pause,
   Pin,
-  Play,
   Sparkles,
   Bell,
 } from "lucide-react";
@@ -153,7 +151,6 @@ export const UpdateMarquee = ({
   isPreview = false,
   className,
 }: UpdateMarqueeProps) => {
-  const [paused, setPaused] = useState(false);
   const { settings, items, isVisible } = useMarqueeData({
     overrideSettings: previewSettings,
     overrideHighlights: previewHighlights,
@@ -285,7 +282,6 @@ export const UpdateMarquee = ({
             style={
               {
                 "--marquee-duration": `${durationSeconds}s`,
-                animationPlayState: paused ? "paused" : undefined,
               } as CSSProperties
             }
             className={cn(
@@ -304,20 +300,6 @@ export const UpdateMarquee = ({
             ))}
           </div>
         </div>
-
-        {/* Pause / Play Control */}
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !p)}
-          aria-label={paused ? "Resume marquee" : "Pause marquee"}
-          title={paused ? "Resume marquee" : "Pause marquee"}
-          className={cn(
-            "shrink-0 h-7 w-7 rounded-full border inline-flex items-center justify-center transition-colors",
-            themeStyle.controlBtn
-          )}
-        >
-          {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-        </button>
       </div>
     </div>
   );
