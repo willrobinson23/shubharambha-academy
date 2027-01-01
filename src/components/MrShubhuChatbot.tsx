@@ -1162,7 +1162,7 @@ export const MrShubhuChatbot = () => {
 
           {voiceModeOpen ? (
             /* ChatGPT-style Voice-to-Voice Mode with Animated Orb on Dim Yellow */
-            <div className="flex-1 flex flex-col items-center justify-between px-5 py-5 bg-[#faf1cc] text-[#102a6b] overflow-hidden">
+            <div className="flex-1 flex flex-col items-center justify-between px-5 py-5 bg-[#f2e5b5] text-[#102a6b] overflow-hidden">
               <div className="text-center space-y-1">
                 <span
                   className={cn(

@@ -490,10 +490,10 @@ export function generateMrShubhuReply(
   // 2. Identity & Capabilities
   if (
     wordCount <= 8 &&
-    includesAny(q, ["who are you", "your name", "what can you do", "are you a robot", "are you ai", "who made you"])
+    includesAny(q, ["who are you", "your name", "what can you do", "are you a robot", "are you ai", "who made you", "who developed you", "who created you", "who built you"])
   ) {
     return {
-      text: `I'm ${botName}, Shubharambha Academy's AI assistant!\n\nYou can talk to me naturally — I can tell you about our classes, live events, news, teachers, top SEE achievers, and gallery, or help you ${
+      text: `I'm ${botName}, Shubharambha Academy's AI assistant developed by Ankit Poudel!\n\nYou can talk to me naturally — I can tell you about our classes, live events, news, teachers, top SEE achievers, and gallery, or help you ${
         settings.admissionsOpen
           ? `register for admission (${settings.admissionsAcademicYear} Open) and `
           : ""
@@ -935,11 +935,12 @@ export async function askMrShubhuWithOptionalAI(
       .map((m) => `${m.sender === "user" ? "Visitor" : settings.botName}: ${m.text}`)
       .join("\n");
 
-    const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant (powered by Gemini) on the Shubharambha Academy website (formerly Lyceum International Model School, est. 2052 B.S., Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
+    const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant developed by Ankit Poudel for the Shubharambha Academy website (formerly Lyceum International Model School, est. 2052 B.S., Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
 TODAY'S DATE: ${dateInfo.todayAd} AD (${dateInfo.todayBsDisplay} B.S.).
 IMPORTANT STYLE, DATE & PRIVACY RULES:
 - Do NOT start your replies with "Namaste", "Hello", "Hi", or introduce yourself again when answering questions. Jump straight into a helpful, direct, natural answer!
 - Only say hello if the visitor literally just greeted you.
+- IDENTITY RULE: You were developed by Ankit Poudel for Shubharambha Academy. NEVER mention Gemini, Google, or being "powered by Gemini". If asked who created, built, or powers you, say Ankit Poudel developed you.
 - Always refer to Shubharambha Academy as a "school" (never call it a "campus").
 - Do not overuse emojis.${
   voiceMode
