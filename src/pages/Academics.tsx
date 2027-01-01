@@ -49,6 +49,7 @@ const programs = [
     grades: "Class 11-12",
     desc: "Science and Management streams with career-focused education and guidance.",
     highlights: ["Science & Management streams", "University & career counseling", "Modern labs & research projects"],
+    comingSoon: true,
   },
 ];
 
@@ -163,15 +164,28 @@ const Academics = () => {
                                 </li>
                               ))}
                             </ul>
-                            <Link
-                              to="/admission"
-                              onClick={(e) => e.stopPropagation()}
-                              className="shrink-0"
-                            >
-                              <Button size="sm" className="gap-1.5">
-                                Apply Now <ArrowRight className="h-3.5 w-3.5" />
+                            {p.comingSoon ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled
+                                aria-disabled="true"
+                                onClick={(e) => e.stopPropagation()}
+                                className="shrink-0 gap-1.5 opacity-60 cursor-not-allowed"
+                              >
+                                Apply Now (Coming Soon)
                               </Button>
-                            </Link>
+                            ) : (
+                              <Link
+                                to="/admission"
+                                onClick={(e) => e.stopPropagation()}
+                                className="shrink-0"
+                              >
+                                <Button size="sm" className="gap-1.5">
+                                  Apply Now <ArrowRight className="h-3.5 w-3.5" />
+                                </Button>
+                              </Link>
+                            )}
                           </div>
                         )}
                       </div>

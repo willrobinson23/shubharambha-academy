@@ -8,9 +8,60 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { GraduationCap, CheckCircle2, Lock } from "lucide-react";
+import { GraduationCap, CheckCircle2, Lock, ShieldCheck, BookOpen, Mic, ClipboardCheck, Sparkles, Compass, HeartHandshake, Award, Bot, Phone } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useChatbotData } from "@/hooks/useChatbotData";
+import { openShubhuChat } from "@/components/PageCTABanner";
+
+const whatWeProvide = [
+  {
+    icon: Mic,
+    title: "Phonics & Clear English Diction",
+    desc: "Special Phonics classes and speaking activities build strong reading fluency, pronunciation, and stage confidence from early grades.",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Modern CAS Assessment",
+    desc: "Continuous Assessment System tracks everyday growth through projects, participation, and rubrics—reducing exam stress.",
+  },
+  {
+    icon: BookOpen,
+    title: "Labs, Library & Smart Classrooms",
+    desc: "Well-equipped Science & Computer labs, rich library resources, and hands-on academic activities beyond textbooks.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Safe School & GPS Bus Transport",
+    desc: "CCTV-monitored school environment, caring teachers, hygienic cafeteria, and reliable bus routes across Chitwan.",
+  },
+];
+
+const whatChildBecomes = [
+  {
+    icon: Sparkles,
+    badge: "Communicator",
+    title: "Confident & Articulate",
+    desc: "Expresses ideas clearly in English and Nepali through debates, elocution, presentations, and Phonics mastery.",
+  },
+  {
+    icon: Compass,
+    badge: "Thinker",
+    title: "Curious Problem-Solver",
+    desc: "Learns by asking questions, experimenting in labs, and applying concepts to real-life challenges.",
+  },
+  {
+    icon: HeartHandshake,
+    badge: "Character",
+    title: "Disciplined & Compassionate",
+    desc: "Rooted in Nepali culture, respect, teamwork, and responsibility toward family, school, and community.",
+  },
+  {
+    icon: Award,
+    badge: "Achiever",
+    title: "Future-Ready Scholar",
+    desc: "Prepared academically and emotionally for SEE excellence and higher studies with a 95%+ school pass tradition.",
+  },
+];
 
 const Admission = () => {
   const { toast } = useToast();
@@ -153,6 +204,91 @@ const Admission = () => {
               </CardContent>
             </Card>
           </ScrollReveal>
+        </div>
+      </section>
+      {/* What We Provide to Your Child */}
+      <section className="py-12 sm:py-16 bg-secondary/40">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <ScrollReveal>
+            <div className="text-center max-w-2xl mx-auto mb-10">
+              <span className="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-primary/10 text-primary mb-3">
+                The Shubharambha Promise
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-display font-bold">
+                What We <span className="text-primary">Provide</span> to Your Child
+              </h2>
+              <p className="text-muted-foreground mt-3 text-sm sm:text-base">
+                Every student receives balanced academic care, modern tools, and a safe space to thrive.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {whatWeProvide.map((item, i) => (
+              <ScrollReveal key={item.title} delay={i * 0.08}>
+                <Card className="h-full hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5">
+                  <CardContent className="p-6">
+                    <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
+                      <item.icon className="h-6 w-6 text-primary" />
+                    </div>
+                    <h3 className="text-base sm:text-lg font-display font-semibold mb-2">{item.title}</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{item.desc}</p>
+                  </CardContent>
+                </Card>
+              </ScrollReveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* What Your Child Will Become */}
+      <section className="py-12 sm:py-16">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <ScrollReveal>
+            <div className="text-center max-w-2xl mx-auto mb-10">
+              <span className="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-gold/15 text-gold mb-3">
+                Our Vision for Every Student
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-display font-bold">
+                What Your Child <span className="text-gold">Will Become</span>
+              </h2>
+              <p className="text-muted-foreground mt-3 text-sm sm:text-base">
+                Beyond grades, we shape capable, kind, and self-assured young individuals ready for tomorrow.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {whatChildBecomes.map((item, i) => (
+              <ScrollReveal key={item.title} delay={i * 0.08}>
+                <Card className="h-full border-border hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <div className="h-12 w-12 rounded-xl bg-gold/10 flex items-center justify-center shrink-0">
+                        <item.icon className="h-6 w-6 text-gold" />
+                      </div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                        {item.badge}
+                      </span>
+                    </div>
+                    <h3 className="text-base sm:text-lg font-display font-semibold mb-2">{item.title}</h3>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{item.desc}</p>
+                  </CardContent>
+                </Card>
+              </ScrollReveal>
+            ))}
+          </div>
+
+          <div className="mt-10 text-center flex flex-wrap items-center justify-center gap-3">
+            <Button type="button" variant="outline" onClick={openShubhuChat} className="gap-2">
+              <Bot className="h-4 w-4 text-primary" /> Ask Mr. Shubhu About Admissions
+            </Button>
+            <a href="tel:+9779855066668">
+              <Button type="button" variant="secondary" className="gap-2">
+                <Phone className="h-4 w-4" /> Call +977 9855066668
+              </Button>
+            </a>
+          </div>
         </div>
       </section>
     </PublicLayout>

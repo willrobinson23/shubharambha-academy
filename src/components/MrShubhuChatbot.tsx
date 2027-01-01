@@ -785,6 +785,15 @@ export const MrShubhuChatbot = () => {
     }
   };
 
+  const playHelloGreeting = () => {
+    try {
+      const audio = new Audio("/shubhu-hello.mp3");
+      audio.play().catch(() => {});
+    } catch {
+      // Ignore playback errors
+    }
+  };
+
   const handleOpenChat = () => {
     setIsOpen(true);
     playStageAnimation("Wave", 2500);
@@ -795,6 +804,7 @@ export const MrShubhuChatbot = () => {
   useEffect(() => {
     const onOpenEvent = () => {
       handleOpenChat();
+      playHelloGreeting();
     };
     window.addEventListener("open-shubhu-chat", onOpenEvent);
     return () => {
