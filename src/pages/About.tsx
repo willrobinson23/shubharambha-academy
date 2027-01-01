@@ -9,6 +9,7 @@ import { Target, Eye, Award, Trophy, Medal } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FINANCE_MANAGEMENT_KEY, parseFinanceMembers } from "@/lib/financeManagement";
 import {
   Carousel,
   CarouselContent,
@@ -55,6 +56,19 @@ const About = () => {
       // If table doesnt exist yet, ignore error
       if (error && error.code !== "42P01") throw error;
       return data || [];
+    },
+  });
+
+  const { data: financeManagement, isLoading: loadingFinance } = useQuery({
+    queryKey: ["finance_management"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("site_stats")
+        .select("value")
+        .eq("key", FINANCE_MANAGEMENT_KEY)
+        .maybeSingle();
+      if (error) throw error;
+      return parseFinanceMembers(data?.value);
     },
   });
 
@@ -325,8 +339,65 @@ const About = () => {
         </div>
       </section>
 
+      {/* School Finance Management */}
+      <section className="py-12 sm:py-16 bg-background">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <ScrollReveal>
+            <div className="text-center mb-12">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold">School <span className="text-primary">Finance Management</span></h2>
+              <p className="text-muted-foreground mt-4 max-w-2xl mx-auto">
+                Dedicated finance and administration professionals ensuring transparency, stewardship, and smooth operations.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          {loadingFinance ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="aspect-[3/4] rounded-lg w-full" />
+              ))}
+            </div>
+          ) : financeManagement && financeManagement.length > 0 ? (
+            <div className="max-w-5xl mx-auto relative px-12 md:px-0">
+              <Carousel
+                opts={{ align: "start", loop: financeManagement.length >= 4 }}
+                className="w-full"
+              >
+                <CarouselContent className={`-ml-4 ${financeManagement.length < 4 ? 'justify-center' : ''}`}>
+                  {financeManagement.map((member, i) => (
+                    <CarouselItem key={member.id} className="pl-4 basis-1/2 md:basis-1/3 lg:basis-1/4">
+                      <ScrollReveal delay={Math.min(i, 4) * 0.1}>
+                        <Card className="overflow-hidden group hover:shadow-xl transition-all border-border h-full">
+                          <div className="aspect-[3/4] w-full overflow-hidden">
+                            <img
+                              src={member.image_url}
+                              alt={member.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            />
+                          </div>
+                          <CardContent className="p-4 text-center bg-card">
+                            <h3 className="font-semibold text-lg line-clamp-1">{member.name}</h3>
+                            <p className="text-sm text-primary font-medium mt-1 line-clamp-1">{member.role}</p>
+                          </CardContent>
+                        </Card>
+                      </ScrollReveal>
+                    </CarouselItem>
+                  ))}
+                </CarouselContent>
+                {financeManagement.length > 4 && (
+                  <div className="hidden md:block">
+                    <CarouselPrevious className="-left-16 h-12 w-12 border-2 hover:bg-primary hover:text-white" />
+                    <CarouselNext className="-right-16 h-12 w-12 border-2 hover:bg-primary hover:text-white" />
+                  </div>
+                )}
+              </Carousel>
+            </div>
+          ) : null}
+        </div>
+      </section>
+
       {/* Achievements */}
-      <section className="py-12 sm:py-16">
+      <section className="py-12 sm:py-16 bg-secondary/30">
         <div className="container mx-auto px-4">
           <ScrollReveal>
             <h2 className="text-2xl sm:text-3xl font-display font-bold text-center mb-12">

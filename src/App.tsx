@@ -28,6 +28,7 @@ const AdminReviews = lazy(() => import("./pages/admin/AdminReviews"));
 const AdminGallery = lazy(() => import("./pages/admin/AdminGallery"));
 const AdminTeams = lazy(() => import("./pages/admin/AdminTeams"));
 const AdminSupportStaff = lazy(() => import("./pages/admin/AdminSupportStaff"));
+const AdminFinanceManagement = lazy(() => import("./pages/admin/AdminFinanceManagement"));
 const AdminAchievers = lazy(() => import("./pages/admin/AdminAchievers"));
 const AdminPopup = lazy(() => import("./pages/admin/AdminPopup"));
 const AdminMarquee = lazy(() => import("./pages/admin/AdminMarquee"));
@@ -86,6 +87,7 @@ const App = () => (
               <Route path="/admin/gallery" element={<AdminGallery />} />
               <Route path="/admin/teams" element={<AdminTeams />} />
               <Route path="/admin/support-staff" element={<AdminSupportStaff />} />
+              <Route path="/admin/finance-management" element={<AdminFinanceManagement />} />
               <Route path="/admin/achievers" element={<AdminAchievers />} />
               <Route path="/admin/popup" element={<AdminPopup />} />
               <Route path="/admin/marquee" element={<AdminMarquee />} />
