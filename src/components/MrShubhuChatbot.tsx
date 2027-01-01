@@ -99,12 +99,15 @@ export const MrShubhuChatbot = () => {
   const [voicePhase, setVoicePhase] = useState<VoiceOrbPhase>("listening");
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [voiceCaption, setVoiceCaption] = useState("");
+  const [isVoiceCaptionStreaming, setIsVoiceCaptionStreaming] = useState(false);
   const [stageAnim, setStageAnim] = useState<RobotAnimation>("Idle");
   const [flow, setFlow] = useState<ActiveFlow>({ kind: "idle" });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const scrollEndRef = useRef<HTMLDivElement>(null);
+  const voiceCaptionEndRef = useRef<HTMLDivElement>(null);
   const streamTimerRef = useRef<number | null>(null);
+  const voiceCaptionTimerRef = useRef<number | null>(null);
   const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -289,6 +292,54 @@ export const MrShubhuChatbot = () => {
     };
   };
 
+  useEffect(() => {
+    if (voiceModeOpen && isVoiceCaptionStreaming) {
+      voiceCaptionEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [voiceCaption, voiceModeOpen, isVoiceCaptionStreaming]);
+
+  const stopVoiceCaptionStream = () => {
+    if (voiceCaptionTimerRef.current !== null) {
+      window.clearInterval(voiceCaptionTimerRef.current);
+      voiceCaptionTimerRef.current = null;
+    }
+    setIsVoiceCaptionStreaming(false);
+  };
+
+  const startVoiceCaptionStream = (rawText: string, durationMs?: number) => {
+    stopVoiceCaptionStream();
+    const clean = rawText.replace(/\*\*(.*?)\*\*/g, "$1").trim();
+    if (!clean) {
+      setVoiceCaption("");
+      return;
+    }
+
+    const tokens = clean.split(/(\s+)/);
+    if (tokens.length <= 4) {
+      setVoiceCaption(clean);
+      return;
+    }
+
+    // Pace the typing animation to match Mr. Shubhu's spoken audio duration
+    const totalMs = Math.max(1200, Math.min(12000, durationMs || tokens.length * 45));
+    const steps = Math.max(1, Math.ceil(tokens.length / 2));
+    const stepMs = Math.max(22, Math.min(95, Math.round(totalMs / steps)));
+
+    setIsVoiceCaptionStreaming(true);
+    setVoiceCaption(tokens.slice(0, 2).join(""));
+
+    let cursor = 2;
+    voiceCaptionTimerRef.current = window.setInterval(() => {
+      cursor += 2;
+      if (cursor >= tokens.length) {
+        stopVoiceCaptionStream();
+        setVoiceCaption(clean);
+      } else {
+        setVoiceCaption(tokens.slice(0, cursor).join(""));
+      }
+    }, stepMs);
+  };
+
   const stopVoiceModeRecognition = () => {
     if (voiceRecognitionRef.current) {
       try {
@@ -306,6 +357,7 @@ export const MrShubhuChatbot = () => {
   const exitVoiceMode = () => {
     voiceModeRef.current = false;
     voiceSessionRef.current += 1;
+    stopVoiceCaptionStream();
     stopVoiceModeRecognition();
     stopShubhuAudio();
     setVoiceModeOpen(false);
@@ -316,6 +368,7 @@ export const MrShubhuChatbot = () => {
   };
 
   const interruptShubhuSpeaking = () => {
+    stopVoiceCaptionStream();
     stopVoiceModeRecognition();
     stopShubhuAudio();
     voiceSessionRef.current += 1;
@@ -395,19 +448,23 @@ export const MrShubhuChatbot = () => {
         };
         setMessages((prev) => [...prev, botMsg]);
 
+        let decodedBuffer: AudioBuffer | null = null;
         const prepared = prepareFishAudio(reply.text);
         if (prepared) {
           // Wait for the audio file so "Speaking..." and voice start together with zero delay
-          await Promise.race([
+          decodedBuffer = await Promise.race([
             prepared.firstReady,
-            new Promise((resolve) => window.setTimeout(resolve, 10000)),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 10000)),
           ]);
         }
 
         if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
 
         setVoicePhase("speaking");
-        setVoiceCaption(reply.text.replace(/\*\*(.*?)\*\*/g, "$1"));
+        startVoiceCaptionStream(
+          reply.text,
+          decodedBuffer ? Math.round(decodedBuffer.duration * 1000) : undefined
+        );
         playStageAnimation("Talk");
 
         if (prepared) {
@@ -528,6 +585,7 @@ export const MrShubhuChatbot = () => {
   useEffect(() => {
     return () => {
       if (streamTimerRef.current !== null) window.clearInterval(streamTimerRef.current);
+      if (voiceCaptionTimerRef.current !== null) window.clearInterval(voiceCaptionTimerRef.current);
       if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
       voiceModeRef.current = false;
       stopVoiceModeRecognition();
@@ -1228,17 +1286,21 @@ export const MrShubhuChatbot = () => {
               </button>
 
               {/* Live Transcript & Spoken Caption */}
-              <div className="w-full min-h-[56px] max-h-[84px] overflow-y-auto text-center px-2 space-y-1">
+              <div className="w-full min-h-[60px] max-h-[96px] overflow-y-auto overscroll-contain text-center px-2 space-y-1.5">
                 {voiceTranscript && (
                   <p className="text-xs sm:text-sm font-semibold text-[#1d4ed8] line-clamp-2">
                     "{voiceTranscript}"
                   </p>
                 )}
                 {voiceCaption && (
-                  <p className="text-xs font-medium text-[#102a6b]/85 leading-relaxed line-clamp-3">
+                  <p className="text-xs sm:text-[13px] font-medium text-[#102a6b]/90 leading-relaxed">
                     {voiceCaption}
+                    {isVoiceCaptionStreaming && (
+                      <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[#102a6b] animate-pulse" />
+                    )}
                   </p>
                 )}
+                <div ref={voiceCaptionEndRef} />
               </div>
 
               {/* Voice Mode Bottom Controls */}
