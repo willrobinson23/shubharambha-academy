@@ -31,7 +31,16 @@ export const ShubhuRobotMascot = ({
   const [robotAnim, setRobotAnim] = useState<RobotAnimation>("Idle");
 
   const timersRef = useRef<number[]>([]);
-  const recentThoughtsRef = useRef<string[]>([]);
+  const recentThoughtsRef = useRef<string[]>((() => {
+    try {
+      const raw = window.sessionStorage.getItem("shubhu_recent_thoughts");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  })());
+  const prefetchedThoughtRef = useRef<ShubhuThought | null>(null);
   const helloAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastHelloPlayedAtRef = useRef(0);
 
@@ -78,21 +87,41 @@ export const ShubhuRobotMascot = ({
     timersRef.current.push(id);
   };
 
+  const recordShownThought = (text: string) => {
+    if (recentThoughtsRef.current.includes(text)) return;
+    const next = [...recentThoughtsRef.current.slice(-79), text];
+    recentThoughtsRef.current = next;
+    try {
+      window.sessionStorage.setItem("shubhu_recent_thoughts", JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const showFloatingThought = (durationMs = 14000) => {
     if (bubbleDismissed || isChatOpen) return;
-    const instant = pickInstantShubhuThought(recentThoughtsRef.current);
-    recentThoughtsRef.current = [...recentThoughtsRef.current.slice(-7), instant.text];
-    setThought(instant);
+
+    // Use prefetched fresh thought if available and not yet seen, otherwise pick an unseen fallback
+    let nextThought = prefetchedThoughtRef.current;
+    prefetchedThoughtRef.current = null;
+    if (!nextThought || recentThoughtsRef.current.includes(nextThought.text)) {
+      nextThought = pickInstantShubhuThought(recentThoughtsRef.current);
+    }
+
+    recordShownThought(nextThought.text);
+    setThought(nextThought);
 
     schedule(() => {
-      setThought((cur) => (cur?.text === instant.text ? null : cur));
+      setThought((cur) => (cur?.text === nextThought.text ? null : cur));
     }, durationMs);
 
-    // Prefetch a fresh AI thought in the background for next cycle
+    // Prefetch a fresh AI thought in the background for the next cycle
     generateRandomShubhuThought(settings, recentThoughtsRef.current)
       .then((fresh) => {
         if (!fresh?.text || bubbleDismissed || isChatOpen) return;
-        recentThoughtsRef.current = [...recentThoughtsRef.current.slice(-7), fresh.text];
+        if (!recentThoughtsRef.current.includes(fresh.text)) {
+          prefetchedThoughtRef.current = fresh;
+        }
       })
       .catch(() => {});
   };
@@ -145,6 +174,10 @@ export const ShubhuRobotMascot = ({
   const thoughtBadgeLabel =
     thought?.category === "educational"
       ? "Brain Fact"
+      : thought?.category === "mystery"
+      ? "Mystery"
+      : thought?.category === "history"
+      ? "History"
       : thought?.category === "funny"
       ? "Robot Humor"
       : settings.botName;
@@ -166,6 +199,10 @@ export const ShubhuRobotMascot = ({
                     "inline-block text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded mb-1 mr-1",
                     thought.category === "educational"
                       ? "bg-[#102a6b] text-[#facc15]"
+                      : thought.category === "mystery"
+                      ? "bg-[#1e1b4b] text-sky-300"
+                      : thought.category === "history"
+                      ? "bg-amber-800 text-amber-100"
                       : thought.category === "funny"
                       ? "bg-[#facc15] text-[#102a6b]"
                       : "bg-[#1d4ed8]/15 text-[#102a6b]"

@@ -1238,29 +1238,74 @@ export function buildDefaultQuickReplies(settings: ChatbotSettings): string[] {
 }
 
 export interface ShubhuThought {
-  category: "educational" | "funny" | "school";
+  category: "educational" | "funny" | "mystery" | "history" | "school";
   text: string;
 }
 
 const FALLBACK_THOUGHTS: ShubhuThought[] = [
+  // Facts (educational)
   { category: "educational", text: "Did you know? Honey never spoils — 3,000-year-old honey in Egyptian tombs is still edible!" },
-  { category: "funny", text: "Why was the math book sad? Because it had too many problems!" },
   { category: "educational", text: "Study tip: Teaching what you learned to someone else boosts memory by up to 90%!" },
-  { category: "funny", text: "My battery is 100% charged on curiosity today! Got any tough questions?" },
-  { category: "educational", text: "Octopuses have 3 hearts and blue blood — nature is wild!" },
-  { category: "funny", text: "Why did the robot cross the webpage? To ask if you want to chat!" },
+  { category: "educational", text: "Octopuses have 3 hearts and blue blood — two pump to the gills, one to the body!" },
   { category: "educational", text: "A single day on Venus is longer than a whole year on Venus!" },
-  { category: "funny", text: "I tried eating homework once... turns out I prefer microchips!" },
   { category: "educational", text: "Reading for just 20 minutes a day exposes you to over 1.8 million words a year!" },
+  { category: "educational", text: "Mount Everest grows roughly 4 millimeters taller every year due to tectonic plates!" },
+  { category: "educational", text: "Water expands when it freezes — that is why ice floats and fish survive winter under lakes!" },
+  { category: "educational", text: "Your brain uses about 20% of your body's energy even though it is only 2% of your weight!" },
+  { category: "educational", text: "Bananas are berries, while strawberries are technically not berries at all!" },
+  { category: "educational", text: "Lightning strikes Earth around 100 times every single second!" },
+  { category: "educational", text: "Sharks existed before trees — sharks appeared 400 million years ago, trees 350 million!" },
+  { category: "educational", text: "A teaspoon of neutron star matter would weigh about 6 billion tons on Earth!" },
+  { category: "educational", text: "Butterflies taste with their feet to check if a leaf is safe for their caterpillars!" },
+  { category: "educational", text: "Sound travels more than 4 times faster in water than it does through air!" },
+
+  // Mystery thoughts
+  { category: "mystery", text: "More than 80% of Earth's oceans remain unexplored — what might still be hiding down there?" },
+  { category: "mystery", text: "Scientists still do not fully know why humans and animals dream every night!" },
+  { category: "mystery", text: "The Voynich Manuscript is a 600-year-old book written in an unknown script no one can read!" },
+  { category: "mystery", text: "About 85% of the universe's matter is invisible dark matter — we only see its gravity!" },
+  { category: "mystery", text: "How do monarch butterflies migrate 4,000 km to the exact trees their ancestors visited?" },
+  { category: "mystery", text: "In 1977, radio telescopes picked up the mysterious 72-second 'Wow!' signal from deep space!" },
+  { category: "mystery", text: "Ball lightning is a rare glowing sphere seen during storms that science still struggles to explain!" },
+  { category: "mystery", text: "Why did ancient builders align stone monuments with solstices across continents without contact?" },
+  { category: "mystery", text: "Deep in the Mariana Trench, microbes thrive in total darkness under crushing pressure!" },
+  { category: "mystery", text: "Time actually ticks slightly faster on mountain tops than at sea level due to gravity!" },
+
+  // History
+  { category: "history", text: "History fact: Nepal's Licchavi era (400-750 CE) left stone inscriptions still readable today!" },
+  { category: "history", text: "The oldest known university in the world, Al-Qarawiyyin, was founded in 859 CE and still teaches!" },
+  { category: "history", text: "Before alarm clocks existed, 'knocker-uppers' tapped on windows with long bamboo sticks!" },
+  { category: "history", text: "Ancient Nepali Newari architects built earthquake-resilient pagodas centuries before modern steel!" },
+  { category: "history", text: "Zero as a written number and place-value system was formalized in South Asia over 1,500 years ago!" },
+  { category: "history", text: "Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid!" },
+  { category: "history", text: "The first computer programmer in history was Ada Lovelace, who wrote an algorithm in 1843!" },
+  { category: "history", text: "In ancient Rome, salt was so valuable that soldiers sometimes received a 'salarium' — the root of salary!" },
+  { category: "history", text: "Lumbini's Ashoka Pillar has stood for over 2,200 years marking the birthplace of Gautama Buddha!" },
+  { category: "history", text: "Paper was invented nearly 2,000 years ago, yet pencils with erasers only arrived in 1858!" },
+  { category: "history", text: "Oxford University is older than the Aztec Empire by more than 200 years!" },
+
+  // Jokes (funny)
+  { category: "funny", text: "Why was the math book sad? Because it had too many problems!" },
+  { category: "funny", text: "My battery is 100% charged on curiosity today! Got any tough questions?" },
+  { category: "funny", text: "Why did the robot cross the webpage? To ask if you want to chat!" },
+  { category: "funny", text: "I tried eating homework once... turns out I prefer microchips!" },
   { category: "funny", text: "Do robots sneeze? Only when they catch a computer bug!" },
-  { category: "educational", text: "Mount Everest grows roughly 4 millimeters taller every year!" },
-  { category: "funny", text: "I'm a blue-and-yellow robot, not a traffic light — click me to chat!" },
-  { category: "educational", text: "Water expands when it freezes — that's why ice floats and fish survive winter under lakes!" },
+  { category: "funny", text: "I am a blue-and-yellow robot, not a traffic light — click me to chat!" },
+  { category: "funny", text: "Why don't scientists trust atoms? Because they make up everything!" },
+  { category: "funny", text: "Why did the student bring a ladder to school? Because they wanted to go to high school!" },
+  { category: "funny", text: "What is a computer's favorite snack? Microchips and salsa!" },
+  { category: "funny", text: "Why was the geometry teacher always calm? Because they had all the right angles!" },
+  { category: "funny", text: "Parallel lines have so much in common... it is a shame they will never meet!" },
+  { category: "funny", text: "Why did the pencil get sent to the principal? It was making too many sketchy points!" },
+
+  // School
   { category: "school", text: "Curious about our labs, buses, or SEE toppers? Ask me anything!" },
+  { category: "school", text: "Want to talk out loud? Open my chat and tap Voice mode to speak with me!" },
 ];
 
 export function pickInstantShubhuThought(recentTexts: string[] = []): ShubhuThought {
-  const pool = FALLBACK_THOUGHTS.filter((t) => !recentTexts.includes(t.text));
+  const seen = new Set(recentTexts);
+  const pool = FALLBACK_THOUGHTS.filter((t) => !seen.has(t.text));
   const candidates = pool.length > 0 ? pool : FALLBACK_THOUGHTS;
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
@@ -1269,7 +1314,17 @@ export async function generateRandomShubhuThought(
   settings: ChatbotSettings,
   recentTexts: string[] = []
 ): Promise<ShubhuThought> {
-  const categories: Array<ShubhuThought["category"]> = ["educational", "funny", "educational", "funny", "school"];
+  const categories: Array<ShubhuThought["category"]> = [
+    "educational",
+    "mystery",
+    "history",
+    "funny",
+    "educational",
+    "mystery",
+    "history",
+    "funny",
+    "school",
+  ];
   const pickedCategory = categories[Math.floor(Math.random() * categories.length)];
 
   const apiKey =
@@ -1277,13 +1332,18 @@ export async function generateRandomShubhuThought(
     (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() ||
     "";
 
-  // Try generating a fresh thought with Gemini ~60% of the time when a key is present
+  // Try generating a fresh thought ~65% of the time when a key is present
   if (apiKey && Math.random() < 0.65) {
+    const recentBlock = recentTexts.slice(-12).join(" | ");
     const prompt =
       pickedCategory === "educational"
-        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE short, surprising educational fun fact or quick study tip for students (under 18 words, NO emojis). Do not repeat: ${recentTexts.slice(-4).join(" | ")}`
+        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE short, surprising science/nature fact or quick study tip for students (under 18 words, NO emojis). Never repeat: ${recentBlock}`
+        : pickedCategory === "mystery"
+        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE intriguing real-world, space, or ocean mystery thought to spark curiosity (under 18 words, NO emojis). Never repeat: ${recentBlock}`
+        : pickedCategory === "history"
+        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE fascinating world or Nepal history fact for students (under 18 words, NO emojis). Never repeat: ${recentBlock}`
         : pickedCategory === "funny"
-        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE short, clean funny thought or cute school/robot joke (under 18 words, NO emojis). Do not repeat: ${recentTexts.slice(-4).join(" | ")}`
+        ? `You are ${settings.botName}, a cute school robot mascot. Share ONE short, clean funny school, science, or robot joke (under 18 words, NO emojis). Never repeat: ${recentBlock}`
         : `You are ${settings.botName}, a cute mascot for Shubharambha Academy. Say ONE short friendly thought inviting the visitor to chat, ask a question, or check ${
             settings.admissionsOpen ? "admissions/events" : "events/news"
           } (under 16 words, NO emojis).`;
@@ -1317,7 +1377,5 @@ export async function generateRandomShubhuThought(
     }
   }
 
-  const pool = FALLBACK_THOUGHTS.filter((t) => !recentTexts.includes(t.text));
-  const candidates = pool.length > 0 ? pool : FALLBACK_THOUGHTS;
-  return candidates[Math.floor(Math.random() * candidates.length)];
+  return pickInstantShubhuThought(recentTexts);
 }
