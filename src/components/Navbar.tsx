@@ -4,6 +4,22 @@ import { Menu, X, Facebook, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+const TIKTOK_URL =
+  "https://www.tiktok.com/@lyceumschool100?is_from_webapp=1&sender_device=pc";
+const FACEBOOK_URL =
+  "https://www.facebook.com/profile.php?id=100057425052347";
+
+const TikTokIcon = ({ className }: { className?: string }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+  </svg>
+);
+
 const navLinks = [
   { label: "Home", path: "/" },
   { label: "About", path: "/about" },
@@ -45,11 +61,14 @@ export const Navbar = () => {
               {link.label}
             </Link>
           ))}
-          <div className="flex items-center gap-4 ml-2 mr-2">
-            <a href="https://www.facebook.com/profile.php?id=100057425052347" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-[#1877F2] transition-colors">
+          <div className="flex items-center gap-3.5 ml-2 mr-2">
+            <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook" className="text-muted-foreground hover:text-[#1877F2] transition-colors">
               <Facebook className="h-5 w-5" />
             </a>
-            <a href="mailto:academyshubharambha52@gmail.com" className="text-muted-foreground hover:text-primary transition-colors">
+            <a href={TIKTOK_URL} target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok" className="text-muted-foreground hover:text-foreground transition-colors">
+              <TikTokIcon className="h-[18px] w-[18px]" />
+            </a>
+            <a href="mailto:academyshubharambha52@gmail.com" aria-label="Email" title="Email" className="text-muted-foreground hover:text-primary transition-colors">
               <Mail className="h-5 w-5" />
             </a>
           </div>
@@ -86,10 +105,13 @@ export const Navbar = () => {
               <Button className="w-full bg-primary hover:bg-primary/90">Apply Now</Button>
             </Link>
             <div className="flex items-center justify-center gap-6 pt-4 pb-2 mt-2 border-t">
-              <a href="https://www.facebook.com/profile.php?id=100057425052347" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-[#1877F2] transition-colors">
+              <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="text-muted-foreground hover:text-[#1877F2] transition-colors">
                 <Facebook className="h-6 w-6" />
               </a>
-              <a href="mailto:academyshubharambha52@gmail.com" className="text-muted-foreground hover:text-primary transition-colors">
+              <a href={TIKTOK_URL} target="_blank" rel="noopener noreferrer" aria-label="TikTok" className="text-muted-foreground hover:text-foreground transition-colors">
+                <TikTokIcon className="h-[22px] w-[22px]" />
+              </a>
+              <a href="mailto:academyshubharambha52@gmail.com" aria-label="Email" className="text-muted-foreground hover:text-primary transition-colors">
                 <Mail className="h-6 w-6" />
               </a>
             </div>

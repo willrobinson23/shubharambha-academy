@@ -9,8 +9,17 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { MapPin, Phone, Mail, Clock, Send, Bot, ExternalLink, GraduationCap } from "lucide-react";
+import { MapPin, Phone, Mail, Clock, Send, Bot, ExternalLink, GraduationCap, Facebook } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+
+const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=100057425052347";
+const TIKTOK_URL = "https://www.tiktok.com/@lyceumschool100?is_from_webapp=1&sender_device=pc";
+
+const TikTokIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+  </svg>
+);
 
 const Contact = () => {
   const { toast } = useToast();
@@ -92,6 +101,9 @@ const Contact = () => {
                         <div>
                           <p className="text-sm font-medium">Address</p>
                           <p className="text-sm text-muted-foreground">Ratnanagar-10, Harihar Tole, Chitwan, Nepal</p>
+                          <p className="text-xs text-muted-foreground/85 mt-1">
+                            Previously at <span className="font-medium">Nipani, Ratnanagar-1</span> (formerly <span className="font-medium">Lyceum International Model School</span>)
+                          </p>
                         </div>
                       </div>
                       <div className="flex items-start gap-3">
@@ -133,29 +145,58 @@ const Contact = () => {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t flex flex-wrap gap-2">
-                      <a href="tel:+9779855066668">
-                        <Button size="sm" className="gap-1.5">
-                          <Phone className="h-3.5 w-3.5" /> Call Now
+                    <div className="mt-5 pt-4 border-t flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                      <a href="tel:+9779855066668" className="shrink-0">
+                        <Button size="sm" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
+                          <Phone className="h-3 w-3" /> Call Now
                         </Button>
                       </a>
                       <a
                         href="https://maps.google.com/?q=27.625928,84.5016077"
                         target="_blank"
                         rel="noopener noreferrer"
+                        className="shrink-0"
                       >
-                        <Button size="sm" variant="outline" className="gap-1.5">
-                          <ExternalLink className="h-3.5 w-3.5" /> Google Maps
+                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
+                          <ExternalLink className="h-3 w-3" /> Google Maps
                         </Button>
                       </a>
-                      <Link to="/admission">
-                        <Button size="sm" variant="outline" className="gap-1.5">
-                          <GraduationCap className="h-3.5 w-3.5" /> Apply Now
+                      <Link to="/admission" className="shrink-0">
+                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
+                          <GraduationCap className="h-3 w-3" /> Apply Now
                         </Button>
                       </Link>
-                      <Button size="sm" variant="secondary" onClick={openShubhuChat} className="gap-1.5">
-                        <Bot className="h-3.5 w-3.5" /> Ask Mr. Shubhu
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={openShubhuChat}
+                        className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap shrink-0"
+                      >
+                        <Bot className="h-3 w-3" /> Ask Mr. Shubhu
                       </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Follow Us */}
+                <Card>
+                  <CardContent className="p-6">
+                    <h3 className="text-lg font-display font-semibold mb-1">Follow Us</h3>
+                    <p className="text-sm text-muted-foreground mb-4">
+                      Stay connected with school events, student highlights, and daily updates.
+                    </p>
+                    <div className="flex flex-wrap gap-2.5">
+                      <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-[140px]">
+                        <Button variant="outline" className="w-full gap-2 hover:text-[#1877F2] hover:border-[#1877F2]/50">
+                          <Facebook className="h-4 w-4 text-[#1877F2]" /> Facebook
+                        </Button>
+                      </a>
+                      <a href={TIKTOK_URL} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-[140px]">
+                        <Button variant="outline" className="w-full gap-2 hover:text-foreground hover:border-foreground/50">
+                          <TikTokIcon className="h-4 w-4" /> TikTok
+                        </Button>
+                      </a>
                     </div>
                   </CardContent>
                 </Card>

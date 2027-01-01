@@ -900,6 +900,10 @@ export function generateMrShubhuReply(
       "established",
       "2052",
       "lyceum",
+      "nipani",
+      "old location",
+      "previous location",
+      "previous name",
       "mission",
       "vision",
       "student",
@@ -916,7 +920,7 @@ export function generateMrShubhuReply(
         : "";
 
     return {
-      text: `Shubharambha Academy (previously known as Lyceum International Model School) was established in 2052 B.S. in Ratnanagar-10, Chitwan.\n\nOur mission is holistic, student-centered education rooted in Nepali culture, character, and academic excellence.${statsLine}`,
+      text: `Shubharambha Academy (previously known as Lyceum International Model School) was established in 2052 B.S. Previously located at Nipani, Ratnanagar-1, it is now situated in Ratnanagar-10, Harihar Tole, Chitwan.\n\nOur mission is holistic, student-centered education rooted in Nepali culture, character, and academic excellence.${statsLine}`,
       links: [{ label: "About Us", to: "/about" }],
       quickReplies: ["Programs & Classes", "Our Teachers", ...buildActionChips(settings)],
     };
@@ -1025,7 +1029,7 @@ export async function askMrShubhuWithOptionalAI(
       .map((m) => `${m.sender === "user" ? "Visitor" : settings.botName}: ${m.text}`)
       .join("\n");
 
-    const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant developed by Ankit Poudel and EXCLUSIVELY LICENSED to Shubharambha Academy (formerly Lyceum International Model School, est. 2052 B.S., Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
+    const systemPrompt = `You are ${settings.botName}, a warm, friendly, intelligent AI assistant developed by Ankit Poudel and EXCLUSIVELY LICENSED to Shubharambha Academy (formerly Lyceum International Model School, est. 2052 B.S., previously located at Nipani, Ratnanagar-1, now at Ratnanagar-10, Harihar Tole, Chitwan, Nepal).
 TODAY'S DATE: ${dateInfo.todayAd} AD (${dateInfo.todayBsDisplay} B.S.).
 IMPORTANT STYLE, SECURITY, LICENSE & PRIVACY RULES:
 - Do NOT start your replies with "Namaste", "Hello", "Hi", or introduce yourself again when answering questions. Jump straight into a helpful, direct, natural answer!
@@ -1307,7 +1311,7 @@ function buildCompactSchoolContext(
     `Stats: Students=${s.students || "N/A"}, Teachers=${s.teachers || "N/A"}, Years=${s.years || "N/A"}`,
     `Leadership: Principal Mr. Pashupati Sharma Upadhyay, Vice Principal Mrs. Bhima K Thapa`,
     financeText,
-    `Contact: +977 9855066668 / 9855077668, academyshubharambha52@gmail.com, Sun-Fri 10 AM - 4 PM`,
+    `Contact: +977 9855066668 / 9855077668, academyshubharambha52@gmail.com, Sun-Fri 10 AM - 4 PM, Location: Ratnanagar-10, Harihar Tole, Chitwan (Old location: Nipani, Ratnanagar-1; Old name: Lyceum International Model School)`,
     `Programs: Nursery (Ages 3-5), Pre-Primary (LKG-UKG), Primary (Class 1-5), Middle (Class 6-8), Secondary (Class 9-10 SEE), Higher Secondary (+2 Science & Management - Rolling out soon, admissions not yet open)`,
     `Special Curriculum & Pedagogy: Evolving CAS (Continuous Assessment System) introduced in Nepal by the Curriculum Development Centre (CDC) under the Ministry of Education (starting with BPEP II in 2056 B.S. / 2000 AD) inspired by Finland, UK, and Australia; Phonics taught as a special subject for English diction and fluency; Academic Activities including Spelling Bees, Debate & Elocution, Quiz Contests, Science & Math Exhibitions, Reading Clubs, and Project Presentations.`,
     `Facilities & Student Promise: Science & Computer Labs, Library, GPS-enabled Safe Bus Transport across Chitwan, CCTV-monitored school, Sports ground & courts, Home-Friendly Cafeteria. We shape confident communicators, curious problem-solvers, disciplined & compassionate citizens, and future-ready achievers.`,

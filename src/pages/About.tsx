@@ -89,7 +89,7 @@ const About = () => {
                 Previously known as <span className="text-primary-foreground drop-shadow-lg" style={{ color: "yellow" }}>Lyceum International Model School</span>
               </h2>
               <p className="text-white/90 mt-2 max-w-2xl mx-auto text-xs sm:text-base drop-shadow px-2 sm:px-0">
-                Established in 2052 B.S., Shubharambha Academy has been a beacon of quality education in Chitwan,
+                Established in 2052 B.S. (formerly located at Nipani, Ratnanagar-1, now at Ratnanagar-10, Harihar Tole), Shubharambha Academy has been a beacon of quality education in Chitwan,
                 nurturing generations of confident, compassionate, and capable leaders.
               </p>
               <div className="mt-4 flex flex-col items-center justify-center space-y-1.5">
