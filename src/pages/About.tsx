@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { Target, Eye, Award, Trophy, Medal } from "lucide-react";
+import { Target, Eye, Award, Trophy, Medal, Mic, HeartHandshake, CalendarCheck } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -401,24 +401,32 @@ const About = () => {
       <section className="py-12 sm:py-16 bg-secondary/30">
         <div className="container mx-auto px-4">
           <ScrollReveal>
-            <h2 className="text-2xl sm:text-3xl font-display font-bold text-center mb-12">
-              Our <span className="text-gold">Achievements</span>
-            </h2>
+            <div className="text-center max-w-2xl mx-auto mb-12">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold">
+                Our <span className="text-gold">Achievements</span>
+              </h2>
+              <p className="text-muted-foreground mt-3 text-sm sm:text-base">
+                Milestones of academic excellence, character, and student leadership built since 2052 B.S.
+              </p>
+            </div>
           </ScrollReveal>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
             {[
-              { icon: Trophy, title: "SEE Results", desc: "Consistently 95%+ pass rate with multiple students scoring A+ in SEE examinations." },
-              { icon: Award, title: "National Awards", desc: "Recognized as one of the best schools in Chitwan by the District Education Committee." },
-              { icon: Medal, title: "Competitions", desc: "Winners of regional science fairs, quiz competitions, and inter-school sports tournaments." },
+              { icon: Trophy, title: "SEE Excellence", desc: "Consistently 95%+ pass rate with multiple students scoring A+ in SEE board examinations." },
+              { icon: Award, title: "District & National Recognition", desc: "Recognized as one of the leading schools in Chitwan by the District Education Committee." },
+              { icon: Medal, title: "Academic & Sports Competitions", desc: "Winners of regional science fairs, quiz competitions, and inter-school sports tournaments." },
+              { icon: Mic, title: "English Diction & Oratory", desc: "Standout performances in inter-school debates, elocution, and Spelling Bee contests driven by our Phonics program." },
+              { icon: HeartHandshake, title: "Community & Scout Service", desc: "Active student Scout troop leading annual blanket donations, cleanliness drives, and social outreach." },
+              { icon: CalendarCheck, title: "28+ Years of Trust", desc: "Serving families across Ratnanagar and Chitwan with holistic, value-based education since 2052 B.S." },
             ].map((a, i) => (
-              <ScrollReveal key={a.title} delay={i * 0.1}>
-                <Card className="text-center hover:shadow-lg transition-shadow">
+              <ScrollReveal key={a.title} delay={i * 0.08}>
+                <Card className="text-center hover:shadow-lg transition-shadow h-full">
                   <CardContent className="p-8">
                     <div className="h-14 w-14 mx-auto rounded-xl bg-gold/10 flex items-center justify-center mb-4">
                       <a.icon className="h-7 w-7 text-gold" />
                     </div>
                     <h3 className="text-lg sm:text-xl font-display font-semibold mb-2">{a.title}</h3>
-                    <p className="text-muted-foreground text-sm">{a.desc}</p>
+                    <p className="text-muted-foreground text-sm leading-relaxed">{a.desc}</p>
                   </CardContent>
                 </Card>
               </ScrollReveal>
