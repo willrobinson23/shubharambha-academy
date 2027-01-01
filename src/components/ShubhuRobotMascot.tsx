@@ -119,7 +119,8 @@ export const ShubhuRobotMascot = ({
     generateRandomShubhuThought(settings, recentThoughtsRef.current)
       .then((fresh) => {
         if (!fresh?.text || bubbleDismissed || isChatOpen) return;
-        if (!recentThoughtsRef.current.includes(fresh.text)) {
+        const text = fresh.text.trim();
+        if (text.length >= 25 && /[.!?]$/.test(text) && !recentThoughtsRef.current.includes(text)) {
           prefetchedThoughtRef.current = fresh;
         }
       })

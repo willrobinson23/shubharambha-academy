@@ -1358,17 +1358,27 @@ export async function generateRandomShubhuThought(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.95, maxOutputTokens: 60 },
+            generationConfig: { temperature: 0.95, maxOutputTokens: 180 },
           }),
         }
       );
       if (res.ok) {
         const json = await res.json();
-        const generated = json?.candidates?.[0]?.content?.parts?.[0]?.text
+        const candidate = json?.candidates?.[0];
+        const generated = candidate?.content?.parts
+          ?.filter((p: { text?: string; thought?: boolean }) => !p.thought && p.text)
+          .map((p: { text?: string }) => p.text)
+          .join("")
           ?.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "")
           .replace(/^["'\s]+|["'\s]+$/g, "")
           .trim();
-        if (generated && generated.length <= 150 && !recentTexts.includes(generated)) {
+        const isCompleteSentence =
+          Boolean(generated) &&
+          generated.length >= 25 &&
+          generated.length <= 160 &&
+          /[.!?]$/.test(generated) &&
+          candidate?.finishReason !== "MAX_TOKENS";
+        if (isCompleteSentence && generated && !recentTexts.includes(generated)) {
           return { category: pickedCategory, text: generated };
         }
       }

@@ -1,7 +1,7 @@
 import { PublicLayout } from "@/components/PublicLayout";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Card, CardContent } from "@/components/ui/card";
-import { Baby, BookOpen, GraduationCap, Monitor, Library, Dumbbell, Coffee } from "lucide-react";
+import { Baby, BookOpen, GraduationCap, Monitor, Library, Dumbbell, Coffee, ClipboardCheck, Globe2, Landmark, Mic, Sparkles, Puzzle } from "lucide-react";
 
 const programs = [
   { icon: Baby, title: "Nursery", grades: "Ages 3-5", desc: "A nurturing start with play-based learning, creativity, and social development." },
@@ -10,6 +10,48 @@ const programs = [
   { icon: GraduationCap, title: "Middle School", grades: "Class 6-8", desc: "Expanding horizons with science, social studies, and extracurricular activities." },
   { icon: GraduationCap, title: "Secondary School", grades: "Class 9-10 (SEE)", desc: "Intensive preparation for the SEE examinations with focused subject training." },
   { icon: GraduationCap, title: "Higher Secondary (+2) (Rolling out soon)", grades: "Class 11-12", desc: "Science and Management streams with career-focused education and guidance." },
+];
+
+const casMilestones = [
+  {
+    icon: Globe2,
+    badge: "Global Evolution",
+    title: "From Memorization to Holistic Learning",
+    desc: "Countries like Finland, the UK, and Australia pioneered Formative & Continuous Assessment—shifting focus from one-day final exams to everyday curiosity, projects, and skill mastery.",
+  },
+  {
+    icon: Landmark,
+    badge: "Who Brought It to Nepal",
+    title: "Introduced by CDC, Ministry of Education",
+    desc: "In Nepal, the Continuous Assessment System (CAS) was introduced by the Curriculum Development Centre (CDC) under the Ministry of Education—starting with BPEP II (2056 B.S. / 2000 AD) and expanding nationwide.",
+  },
+  {
+    icon: ClipboardCheck,
+    badge: "At Shubharambha Academy",
+    title: "Modern, Child-Friendly Evaluation",
+    desc: "We apply today's evolved CAS with structured rubrics, portfolios, class participation, creative projects, and regular feedback—reducing exam fear and nurturing confident learners.",
+  },
+];
+
+const specialAcademicFocus = [
+  {
+    icon: Mic,
+    tag: "Special Subject",
+    title: "Phonics & English Diction",
+    desc: "Dedicated Phonics classes build strong sound-letter recognition, natural pronunciation, clear English diction, reading fluency, and confident speaking from early grades.",
+  },
+  {
+    icon: Sparkles,
+    tag: "Co-Curricular",
+    title: "Different Academic Activities",
+    desc: "Regular Spelling Bees, Debate & Elocution, Quiz Contests, Science & Math Exhibitions, Reading Clubs, and Project Presentations bring classroom concepts to life.",
+  },
+  {
+    icon: Puzzle,
+    tag: "Skill Building",
+    title: "Activity-Based & Practical Learning",
+    desc: "Hands-on lab experiments, creative writing, group problem-solving, and presentation tasks ensure every student learns by doing—not just memorizing.",
+  },
 ];
 
 const facilities = [
@@ -53,6 +95,86 @@ const Academics = () => (
                     </div>
                     <p className="text-muted-foreground mt-2 leading-relaxed">{p.desc}</p>
                   </div>
+                </CardContent>
+              </Card>
+            </ScrollReveal>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    {/* Evolving CAS System */}
+    <section className="py-12 sm:py-16 bg-secondary/40">
+      <div className="container mx-auto px-4 max-w-6xl">
+        <ScrollReveal>
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <span className="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-primary/10 text-primary mb-3">
+              Modern Assessment Philosophy
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold">
+              The Evolving <span className="text-primary">CAS System</span>
+            </h2>
+            <p className="text-muted-foreground mt-3 text-sm sm:text-base leading-relaxed">
+              The Continuous Assessment System (CAS) evaluates a student&apos;s ongoing progress rather than relying solely on high-stakes year-end exams—supporting steady growth every single day.
+            </p>
+          </div>
+        </ScrollReveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {casMilestones.map((item, i) => (
+            <ScrollReveal key={item.title} delay={i * 0.1}>
+              <Card className="h-full border-border hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5">
+                <CardContent className="p-7 flex flex-col h-full">
+                  <div className="flex items-center justify-between gap-3 mb-4">
+                    <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                      <item.icon className="h-6 w-6 text-primary" />
+                    </div>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-gold/15 text-gold">
+                      {item.badge}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-display font-semibold mb-2">{item.title}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{item.desc}</p>
+                </CardContent>
+              </Card>
+            </ScrollReveal>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    {/* Phonics & Academic Activities */}
+    <section className="py-12 sm:py-16">
+      <div className="container mx-auto px-4 max-w-6xl">
+        <ScrollReveal>
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <span className="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-gold/15 text-gold mb-3">
+              Beyond Textbooks
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold">
+              Phonics &amp; <span className="text-gold">Academic Activities</span>
+            </h2>
+            <p className="text-muted-foreground mt-3 text-sm sm:text-base leading-relaxed">
+              Alongside our core curriculum, we offer Phonics as a special subject to strengthen students&apos; English diction alongside engaging academic activities all year round.
+            </p>
+          </div>
+        </ScrollReveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {specialAcademicFocus.map((item, i) => (
+            <ScrollReveal key={item.title} delay={i * 0.1}>
+              <Card className="h-full border-border hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5">
+                <CardContent className="p-7">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="h-12 w-12 rounded-xl bg-gold/10 flex items-center justify-center shrink-0">
+                      <item.icon className="h-6 w-6 text-gold" />
+                    </div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                      {item.tag}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-display font-semibold mb-2">{item.title}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{item.desc}</p>
                 </CardContent>
               </Card>
             </ScrollReveal>
