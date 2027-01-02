@@ -8,6 +8,8 @@ import {
   MessageSquareHeart,
   Mic,
   MicOff,
+  Phone,
+  PhoneOff,
   RotateCcw,
   Send,
   Sparkles,
@@ -20,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { useChatbotData } from "@/hooks/useChatbotData";
 import {
   BotActionLink,
+  askMrShubhuWithAudio,
   askMrShubhuWithOptionalAI,
   buildDefaultQuickReplies,
 } from "@/lib/chatbotEngine";
@@ -108,6 +111,25 @@ function pickBestSpeechAlternative(result: any): string {
   return best;
 }
 
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = String(reader.result || "");
+      const idx = result.indexOf(",");
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+function formatCallDuration(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 // Strips markdown & symbols and trims at a clean sentence boundary for single-request Fish Audio TTS
 function cleanTextForSpeech(raw: string): string {
   const cleaned = raw
@@ -137,6 +159,7 @@ export const MrShubhuChatbot = () => {
   const [isListening, setIsListening] = useState(false);
   const [voiceModeOpen, setVoiceModeOpen] = useState(false);
   const [voicePhase, setVoicePhase] = useState<VoiceOrbPhase>("listening");
+  const [callSeconds, setCallSeconds] = useState(0);
   const [voiceTranscript, setVoiceTranscript] = useState("");
   const [voiceCaption, setVoiceCaption] = useState("");
   const [isVoiceCaptionStreaming, setIsVoiceCaptionStreaming] = useState(false);
@@ -148,14 +171,15 @@ export const MrShubhuChatbot = () => {
   const voiceCaptionEndRef = useRef<HTMLDivElement>(null);
   const streamTimerRef = useRef<number | null>(null);
   const voiceCaptionTimerRef = useRef<number | null>(null);
-  const voiceEndDebounceRef = useRef<number | null>(null);
   const flushStreamRef = useRef<(() => void) | null>(null);
   const animTimerRef = useRef<number | null>(null);
   const recognitionRef = useRef<any>(null);
-  const voiceRecognitionRef = useRef<any>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const vadRafRef = useRef<number | null>(null);
+  const finishRecordingFnRef = useRef<(() => void) | null>(null);
   const voiceModeRef = useRef(false);
   const voiceSessionRef = useRef(0);
-  const voiceSilenceCountRef = useRef(0);
   const messagesRef = useRef<ChatMessage[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
@@ -381,21 +405,40 @@ export const MrShubhuChatbot = () => {
     }, stepMs);
   };
 
-  const stopVoiceModeRecognition = () => {
-    if (voiceEndDebounceRef.current !== null) {
-      window.clearTimeout(voiceEndDebounceRef.current);
-      voiceEndDebounceRef.current = null;
+  useEffect(() => {
+    if (!voiceModeOpen) {
+      setCallSeconds(0);
+      return;
     }
-    if (voiceRecognitionRef.current) {
+    const id = window.setInterval(() => {
+      setCallSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [voiceModeOpen]);
+
+  const stopCallCapture = (releaseStream = false) => {
+    finishRecordingFnRef.current = null;
+    if (vadRafRef.current !== null) {
+      window.cancelAnimationFrame(vadRafRef.current);
+      vadRafRef.current = null;
+    }
+    if (mediaRecorderRef.current) {
       try {
-        voiceRecognitionRef.current.onresult = null;
-        voiceRecognitionRef.current.onerror = null;
-        voiceRecognitionRef.current.onend = null;
-        voiceRecognitionRef.current.stop?.();
+        mediaRecorderRef.current.ondataavailable = null;
+        mediaRecorderRef.current.onstop = null;
+        if (mediaRecorderRef.current.state !== "inactive") {
+          mediaRecorderRef.current.stop();
+        }
       } catch {
         // ignore stop errors
       }
-      voiceRecognitionRef.current = null;
+      mediaRecorderRef.current = null;
+    }
+    if (releaseStream && micStreamRef.current) {
+      for (const track of micStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      micStreamRef.current = null;
     }
   };
 
@@ -403,7 +446,7 @@ export const MrShubhuChatbot = () => {
     voiceModeRef.current = false;
     voiceSessionRef.current += 1;
     stopVoiceCaptionStream();
-    stopVoiceModeRecognition();
+    stopCallCapture(true);
     stopShubhuAudio();
     setVoiceModeOpen(false);
     setVoiceTranscript("");
@@ -414,89 +457,153 @@ export const MrShubhuChatbot = () => {
 
   const interruptShubhuSpeaking = () => {
     stopVoiceCaptionStream();
-    stopVoiceModeRecognition();
+    stopCallCapture(false);
     stopShubhuAudio();
     voiceSessionRef.current += 1;
-    voiceSilenceCountRef.current = 0;
     setStageAnim("Idle");
     setVoicePhase("interrupting");
     setVoiceCaption("Listening...");
   };
 
-  const startVoiceModeTurn = () => {
-    if (!voiceModeRef.current) return;
-
-    const win = window as unknown as {
-      SpeechRecognition?: new () => any;
-      webkitSpeechRecognition?: new () => any;
-    };
-    const SpeechRecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
-
-    if (!SpeechRecognitionCtor) {
+  const ensureCallMicStream = async (): Promise<MediaStream | null> => {
+    if (micStreamRef.current && micStreamRef.current.active) {
+      for (const track of micStreamRef.current.getAudioTracks()) {
+        track.enabled = true;
+      }
+      return micStreamRef.current;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       toast({
-        title: "Voice chat not supported",
-        description: "Please use Chrome, Edge, or Safari for Voice-to-Voice chat.",
+        title: "Microphone not supported",
+        description: "Your browser does not support audio recording for Call Mode.",
+        variant: "destructive",
+      });
+      return null;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      micStreamRef.current = stream;
+      return stream;
+    } catch {
+      setVoicePhase("paused");
+      setVoiceCaption("Microphone permission is blocked. Allow mic access and tap to resume.");
+      toast({
+        title: "Microphone permission blocked",
+        description: "Please allow microphone access in your browser for Call Mode.",
+        variant: "destructive",
+      });
+      return null;
+    }
+  };
+
+  const startVoiceModeTurn = async () => {
+    if (!voiceModeRef.current) return;
+    stopCallCapture(false);
+
+    const sessionId = voiceSessionRef.current;
+    const stream = await ensureCallMicStream();
+    if (!stream || !voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+
+    if (typeof MediaRecorder === "undefined") {
+      toast({
+        title: "Call Mode not supported",
+        description: "Please use Chrome, Edge, or Safari for Call Mode.",
         variant: "destructive",
       });
       exitVoiceMode();
       return;
     }
 
-    stopVoiceModeRecognition();
-    const sessionId = voiceSessionRef.current;
-
     try {
-      const recognition = new SpeechRecognitionCtor();
-      recognition.lang = "en-IN";
-      recognition.interimResults = true;
-      recognition.continuous = true;
-      recognition.maxAlternatives = 3;
-      voiceRecognitionRef.current = recognition;
+      const preferredMime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(
+        (m) => MediaRecorder.isTypeSupported?.(m)
+      );
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
 
-      let latestTranscript = "";
-      let submitted = false;
+      const chunks: BlobPart[] = [];
+      let finished = false;
+      let speechDetected = false;
+      let speechStartedAt = 0;
+      let lastLoudAt = 0;
+      const startedAt = Date.now();
 
       setVoicePhase("listening");
       setVoiceTranscript("");
 
-      const handleSpokenQuery = async (spoken: string) => {
-        if (submitted || !voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
-        submitted = true;
-        voiceSilenceCountRef.current = 0;
-        stopVoiceModeRecognition();
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          chunks.push(e.data);
+        }
+      };
+
+      const processRecordedAudio = async (audioBlob: Blob) => {
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+
+        // Mute mic tracks during AI processing & playback so mobile/desktop speakers stay crystal clear
+        if (micStreamRef.current) {
+          for (const track of micStreamRef.current.getAudioTracks()) {
+            track.enabled = false;
+          }
+        }
+
+        if (audioBlob.size < 1200) {
+          if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
+            void startVoiceModeTurn();
+          }
+          return;
+        }
 
         setVoicePhase("thinking");
-        setVoiceTranscript(spoken);
+        setVoiceTranscript("Understanding your voice...");
         setVoiceCaption("");
         playStageAnimation("Think");
 
-        const userMsg: ChatMessage = { id: makeId(), sender: "user", text: spoken };
-        const nextHistory = [...messagesRef.current, userMsg];
-        setMessages(nextHistory);
+        const base64 = await blobToBase64(audioBlob);
+        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
 
-        const reply = await askMrShubhuWithOptionalAI(
-          spoken,
-          nextHistory.map((m) => ({ sender: m.sender, text: m.text })),
+        const { transcript, reply } = await askMrShubhuWithAudio(
+          base64,
+          recorder.mimeType || preferredMime || "audio/webm",
+          messagesRef.current.map((m) => ({ sender: m.sender, text: m.text })),
           settings,
-          knowledge,
-          { voiceMode: true }
+          knowledge
         );
 
         if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
 
-        const botMsg: ChatMessage = {
-          id: makeId(),
-          sender: "bot",
-          text: reply.text,
-          quickReplies: reply.quickReplies,
-          links: reply.links,
-        };
-        setMessages((prev) => [...prev, botMsg]);
+        if (transcript) {
+          setVoiceTranscript(transcript);
+          setMessages((prev) => [
+            ...prev,
+            { id: makeId(), sender: "user", text: transcript },
+          ]);
+        } else {
+          setVoiceTranscript("");
+        }
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeId(),
+            sender: "bot",
+            text: reply.text,
+            quickReplies: reply.quickReplies,
+            links: reply.links,
+          },
+        ]);
 
         let decodedBuffer: AudioBuffer | null = null;
         const prepared = prepareFishAudio(reply.text);
         if (prepared) {
-          // Wait for the audio file so "Speaking..." and voice start together with zero delay
           decodedBuffer = await Promise.race([
             prepared.firstReady,
             new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 10000)),
@@ -517,82 +624,115 @@ export const MrShubhuChatbot = () => {
         }
 
         if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
-        stopVoiceModeRecognition();
         setStageAnim("Idle");
         const isMobile =
           typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
         window.setTimeout(() => {
           if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
-            startVoiceModeTurn();
+            void startVoiceModeTurn();
           }
-        }, isMobile ? 350 : 80);
+        }, isMobile ? 280 : 80);
       };
 
-      recognition.onresult = (event: any) => {
-        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
-        let combined = "";
-        let hasFinal = false;
-        for (let i = 0; i < event.results.length; i += 1) {
-          const res = event.results[i];
-          combined += pickBestSpeechAlternative(res);
-          if (res.isFinal) hasFinal = true;
+      const finishTurn = (discard = false) => {
+        if (finished) return;
+        finished = true;
+        finishRecordingFnRef.current = null;
+        if (vadRafRef.current !== null) {
+          window.cancelAnimationFrame(vadRafRef.current);
+          vadRafRef.current = null;
         }
-        latestTranscript = normalizeSpokenTranscript(combined);
-        setVoiceTranscript(latestTranscript);
-
-        // Wait for a natural 1.4s pause after speaking before submitting so mid-sentence pauses aren't cut off
-        if (voiceEndDebounceRef.current !== null) {
-          window.clearTimeout(voiceEndDebounceRef.current);
-          voiceEndDebounceRef.current = null;
-        }
-        if (latestTranscript) {
-          const waitMs = hasFinal ? 1350 : 2100;
-          voiceEndDebounceRef.current = window.setTimeout(() => {
-            if (!submitted && voiceModeRef.current && voiceSessionRef.current === sessionId && latestTranscript) {
-              void handleSpokenQuery(latestTranscript);
-            }
-          }, waitMs);
-        }
-      };
-
-      recognition.onerror = (event: any) => {
-        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
-        if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
-          setVoicePhase("paused");
-          setVoiceCaption("Microphone permission is blocked. Allow mic access in Safari settings and tap to resume.");
-          toast({
-            title: "Microphone permission blocked",
-            description: "Please allow microphone access in your browser for Voice-to-Voice chat.",
-            variant: "destructive",
+        recorder.onstop = () => {
+          if (discard || !voiceModeRef.current || voiceSessionRef.current !== sessionId) return;
+          const blob = new Blob(chunks, {
+            type: recorder.mimeType || preferredMime || "audio/webm",
           });
-        } else if (event?.error === "audio-capture") {
-          setVoicePhase("paused");
-          setVoiceCaption("No microphone detected or mic is busy. Tap the orb to retry.");
-        } else if (event?.error === "no-speech") {
-          voiceSilenceCountRef.current += 1;
-          if (voiceSilenceCountRef.current >= 3) {
-            setVoicePhase("paused");
-            setVoiceCaption("Paused due to silence. Tap the orb or mic to speak.");
+          void processRecordedAudio(blob);
+        };
+        try {
+          if (recorder.state !== "inactive") {
+            recorder.stop();
           }
+        } catch {
+          // ignore
         }
       };
 
-      recognition.onend = () => {
-        if (!voiceModeRef.current || voiceSessionRef.current !== sessionId || submitted) return;
-        if (latestTranscript) {
-          void handleSpokenQuery(latestTranscript);
-        } else if (voiceSilenceCountRef.current < 3) {
-          window.setTimeout(() => {
-            if (voiceModeRef.current && voiceSessionRef.current === sessionId) {
-              startVoiceModeTurn();
+      finishRecordingFnRef.current = () => finishTurn(false);
+
+      // Web Audio VAD: detects when you start speaking and waits for a 1.35s silence before sending
+      const ctx = getAudioContext();
+      if (ctx) {
+        if (ctx.state === "suspended") {
+          await ctx.resume().catch(() => {});
+        }
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+
+        const monitorVolume = () => {
+          if (finished || !voiceModeRef.current || voiceSessionRef.current !== sessionId) {
+            try {
+              source.disconnect();
+            } catch {
+              // ignore
             }
-          }, 250);
-        } else {
-          setVoicePhase("paused");
-        }
-      };
+            return;
+          }
 
-      recognition.start();
+          analyser.getByteTimeDomainData(data);
+          let sumSq = 0;
+          for (let i = 0; i < data.length; i += 1) {
+            const norm = (data[i] - 128) / 128;
+            sumSq += norm * norm;
+          }
+          const rms = Math.sqrt(sumSq / data.length);
+          const now = Date.now();
+
+          if (rms > 0.022) {
+            if (!speechDetected) {
+              speechDetected = true;
+              speechStartedAt = now;
+            }
+            lastLoudAt = now;
+          }
+
+          // Auto-send after 1.35s of silence following speech (or max 14s utterance)
+          if (
+            speechDetected &&
+            ((now - lastLoudAt > 1350 && now - speechStartedAt > 450) || now - speechStartedAt > 14000)
+          ) {
+            try {
+              source.disconnect();
+            } catch {
+              // ignore
+            }
+            finishTurn(false);
+            return;
+          }
+
+          // Pause if visitor is silent for 12s straight
+          if (!speechDetected && now - startedAt > 12000) {
+            try {
+              source.disconnect();
+            } catch {
+              // ignore
+            }
+            finishTurn(true);
+            setVoicePhase("paused");
+            setVoiceCaption("Call paused due to silence. Tap the orb or mic to speak.");
+            return;
+          }
+
+          vadRafRef.current = window.requestAnimationFrame(monitorVolume);
+        };
+
+        vadRafRef.current = window.requestAnimationFrame(monitorVolume);
+      }
+
+      recorder.start(250);
     } catch {
       setVoicePhase("paused");
       setVoiceCaption("Tap the orb or mic to start speaking.");
@@ -604,15 +744,13 @@ export const MrShubhuChatbot = () => {
     stopActiveStream(true);
     stopShubhuAudio();
     unlockAudioContext();
-    voiceSilenceCountRef.current = 0;
     voiceSessionRef.current += 1;
     voiceModeRef.current = true;
     setVoiceModeOpen(true);
     setVoiceTranscript("");
-    setVoiceCaption(`Speak naturally — ${settings.botName} will listen and reply out loud.`);
+    setVoiceCaption(`On a call with ${settings.botName} — speak in English or Nepali!`);
     fetch("/.netlify/functions/shubhu-tts", { method: "OPTIONS" }).catch(() => {});
-    // Call synchronously inside user tap so iOS Safari grants microphone gesture
-    startVoiceModeTurn();
+    void startVoiceModeTurn();
   };
 
   const toggleVoiceModeMic = () => {
@@ -625,16 +763,15 @@ export const MrShubhuChatbot = () => {
       return;
     }
     if (voicePhase === "paused") {
-      voiceSilenceCountRef.current = 0;
       voiceSessionRef.current += 1;
-      startVoiceModeTurn();
+      void startVoiceModeTurn();
       return;
     }
     if (voicePhase === "listening") {
-      stopVoiceModeRecognition();
+      stopCallCapture(false);
       voiceSessionRef.current += 1;
       setVoicePhase("paused");
-      setVoiceCaption("Mic paused. Tap the orb or mic to resume.");
+      setVoiceCaption("Mic muted. Tap the orb or mic to resume.");
     }
   };
 
@@ -644,7 +781,7 @@ export const MrShubhuChatbot = () => {
       if (voiceCaptionTimerRef.current !== null) window.clearInterval(voiceCaptionTimerRef.current);
       if (animTimerRef.current !== null) window.clearTimeout(animTimerRef.current);
       voiceModeRef.current = false;
-      stopVoiceModeRecognition();
+      stopCallCapture(true);
       stopShubhuAudio();
       try {
         recognitionRef.current?.stop?.();
@@ -1259,8 +1396,8 @@ export const MrShubhuChatbot = () => {
               <button
                 type="button"
                 onClick={voiceModeOpen ? exitVoiceMode : startVoiceMode}
-                title={voiceModeOpen ? "Back to text chat" : "Voice-to-Voice mode"}
-                aria-label={voiceModeOpen ? "Back to text chat" : "Start Voice-to-Voice mode"}
+                title={voiceModeOpen ? "Back to text chat" : "Call Mr. Shubhu"}
+                aria-label={voiceModeOpen ? "Back to text chat" : "Call Mr. Shubhu"}
                 className={cn(
                   "px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide inline-flex items-center gap-1.5 transition-colors",
                   voiceModeOpen
@@ -1268,8 +1405,8 @@ export const MrShubhuChatbot = () => {
                     : "bg-white/10 hover:bg-white/20 text-white"
                 )}
               >
-                <AudioLines className="h-3.5 w-3.5" />
-                <span className="hidden xs:inline">{voiceModeOpen ? "Text" : "Voice"}</span>
+                {voiceModeOpen ? <AudioLines className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}
+                <span className="hidden xs:inline">{voiceModeOpen ? "Text" : "Call"}</span>
               </button>
               <button
                 type="button"
@@ -1296,39 +1433,44 @@ export const MrShubhuChatbot = () => {
           </div>
 
           {voiceModeOpen ? (
-            /* ChatGPT-style Voice-to-Voice Mode with Animated Orb on Dim Yellow */
+            /* ChatGPT-style Call Mode with Animated Orb on Dim Yellow */
             <div className="flex-1 flex flex-col items-center justify-between px-5 py-5 bg-[#f2e5b5] text-[#102a6b] overflow-hidden">
               <div className="text-center space-y-1">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider shadow-sm",
-                    voicePhase === "listening" && "bg-[#102a6b] text-white",
-                    voicePhase === "thinking" && "bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20",
-                    voicePhase === "speaking" && "bg-emerald-700 text-white",
-                    voicePhase === "interrupting" && "bg-rose-600 text-white",
-                    voicePhase === "paused" && "bg-[#102a6b]/10 text-[#102a6b] border border-[#102a6b]/20"
-                  )}
-                >
+                <div className="flex items-center justify-center gap-2">
                   <span
                     className={cn(
-                      "h-2 w-2 rounded-full",
-                      voicePhase === "listening" && "bg-sky-300 animate-ping",
-                      voicePhase === "thinking" && "bg-[#102a6b] animate-pulse",
-                      voicePhase === "speaking" && "bg-emerald-300 animate-pulse",
-                      voicePhase === "interrupting" && "bg-rose-200 animate-ping",
-                      voicePhase === "paused" && "bg-[#102a6b]/50"
+                      "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider shadow-sm",
+                      voicePhase === "listening" && "bg-[#102a6b] text-white",
+                      voicePhase === "thinking" && "bg-[#facc15] text-[#102a6b] border border-[#102a6b]/20",
+                      voicePhase === "speaking" && "bg-emerald-700 text-white",
+                      voicePhase === "interrupting" && "bg-rose-600 text-white",
+                      voicePhase === "paused" && "bg-[#102a6b]/10 text-[#102a6b] border border-[#102a6b]/20"
                     )}
-                  />
-                  {voicePhase === "listening"
-                    ? "Listening..."
-                    : voicePhase === "thinking"
-                    ? "Thinking..."
-                    : voicePhase === "speaking"
-                    ? "Speaking..."
-                    : voicePhase === "interrupting"
-                    ? "Interrupting..."
-                    : "Paused"}
-                </span>
+                  >
+                    <span
+                      className={cn(
+                        "h-2 w-2 rounded-full",
+                        voicePhase === "listening" && "bg-sky-300 animate-ping",
+                        voicePhase === "thinking" && "bg-[#102a6b] animate-pulse",
+                        voicePhase === "speaking" && "bg-emerald-300 animate-pulse",
+                        voicePhase === "interrupting" && "bg-rose-200 animate-ping",
+                        voicePhase === "paused" && "bg-[#102a6b]/50"
+                      )}
+                    />
+                    {voicePhase === "listening"
+                      ? "Listening..."
+                      : voicePhase === "thinking"
+                      ? "Thinking..."
+                      : voicePhase === "speaking"
+                      ? "Speaking..."
+                      : voicePhase === "interrupting"
+                      ? "Interrupting..."
+                      : "Muted"}
+                  </span>
+                  <span className="text-[11px] font-semibold tabular-nums text-[#102a6b]/75">
+                    {formatCallDuration(callSeconds)}
+                  </span>
+                </div>
               </div>
 
               {/* Interactive 3D Voice Orb */}
@@ -1418,11 +1560,11 @@ export const MrShubhuChatbot = () => {
                 <button
                   type="button"
                   onClick={exitVoiceMode}
-                  aria-label="End voice chat"
-                  title="End voice chat"
+                  aria-label="End call"
+                  title="End call"
                   className="h-12 w-12 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-md"
                 >
-                  <X className="h-5 w-5" />
+                  <PhoneOff className="h-5 w-5" />
                 </button>
               </div>
             </div>
