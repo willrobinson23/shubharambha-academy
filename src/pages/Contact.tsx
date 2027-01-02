@@ -61,9 +61,9 @@ const Contact = () => {
       </section>
 
       <section className="py-12 sm:py-16">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <div className="grid md:grid-cols-2 gap-8">
-            <ScrollReveal>
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="grid md:grid-cols-12 gap-8">
+            <ScrollReveal className="md:col-span-6">
               <Card>
                 <CardContent className="p-8">
                   <h2 className="text-2xl font-display font-bold mb-6">Send a Message</h2>
@@ -88,7 +88,7 @@ const Contact = () => {
               </Card>
             </ScrollReveal>
 
-            <ScrollReveal delay={0.15}>
+            <ScrollReveal delay={0.15} className="md:col-span-6">
               <div className="space-y-6">
                 <Card>
                   <CardContent className="p-6">
@@ -145,9 +145,9 @@ const Contact = () => {
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <div className="mt-5 pt-4 border-t flex flex-wrap sm:flex-nowrap items-center gap-1.5">
                       <a href="tel:+9779855066668" className="shrink-0">
-                        <Button size="sm" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
+                        <Button size="sm" className="h-7 px-2 text-[11px] gap-1 whitespace-nowrap">
                           <Phone className="h-3 w-3" /> Call Now
                         </Button>
                       </a>
@@ -157,12 +157,12 @@ const Contact = () => {
                         rel="noopener noreferrer"
                         className="shrink-0"
                       >
-                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1 whitespace-nowrap">
                           <ExternalLink className="h-3 w-3" /> Google Maps
                         </Button>
                       </a>
                       <Link to="/admission" className="shrink-0">
-                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1 whitespace-nowrap">
                           <GraduationCap className="h-3 w-3" /> Apply Now
                         </Button>
                       </Link>
@@ -171,7 +171,7 @@ const Contact = () => {
                         size="sm"
                         variant="secondary"
                         onClick={openShubhuChat}
-                        className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap shrink-0"
+                        className="h-7 px-2 text-[11px] gap-1 whitespace-nowrap shrink-0"
                       >
                         <Bot className="h-3 w-3" /> Ask Mr. Shubhu
                       </Button>
